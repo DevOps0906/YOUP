@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YOUP 진행단계 순서도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root { --ink:#1B2435; --sub:#4F5868; --line:#D9DEE7; --bg:#F4F6FA; --navy:#13254A; --blue:#1F5BD8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Pretendard,'Noto Sans KR',system-ui,sans-serif; font-size:16px; line-height:1.6; word-break:keep-all; }
+  header { background:var(--navy); color:#fff; padding:36px 24px 28px; }
+  .wrap { max-width:1180px; margin:0 auto; }
+  h1 { margin:0; font-size:32px; letter-spacing:-0.03em; }
+  header p { margin:8px 0 0; color:#C9D4EA; }
+  nav { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+  nav a { color:#fff; text-decoration:none; border:1px solid #3A527F; border-radius:20px; padding:6px 14px; font-size:14px; min-height:36px; display:inline-flex; align-items:center; }
+  nav a:hover { background:#244380; }
+  main { padding:24px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:22px 24px; margin:0 auto 20px; max-width:1180px; }
+  h2 { margin:0 0 14px; font-size:20px; letter-spacing:-0.02em; }
+  .frame { overflow-x:auto; }
+  .mermaid { margin:0; background:transparent; text-align:center; }
+  details { margin-top:12px; }
+  summary { cursor:pointer; color:var(--blue); font-weight:700; font-size:14px; min-height:32px; }
+  pre.src { background:var(--bg); border-radius:10px; padding:14px; overflow-x:auto; font-size:13px; line-height:1.5; }
+  footer { max-width:1180px; margin:0 auto; padding:0 24px 40px; color:var(--sub); font-size:14px; }
+  @media (max-width:1199px) { h1 { font-size:26px; } }
+  @media (max-width:767px) { h1 { font-size:22px; } body { font-size:15px; } main { padding:14px; } .card { padding:16px; } h2 { font-size:17px; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>YOUP 진행단계 순서도</h1>
+<p>Mermaid.js로 그린 개발 진행단계 · 서비스 흐름 · AI 구조 · 데이터 모델 · 기준일 2026.12.5</p>
+<nav aria-label="다이어그램 목록"><a href="#d1">1. 개발 진행단계 순서도</a><a href="#d2">2. 청년 서비스 흐름</a><a href="#d3">3. ‘오늘의 할 일’ 추천 파이프라인</a><a href="#d4">4. AI 에이전트 권한 등급과 승인 흐름</a><a href="#d5">5. QR 인증 → 출석 → 적립 시퀀스</a><a href="#d6">6. Docker Compose 서비스 구성</a><a href="#d7">7. 데이터 모델</a></nav>
+</div></header>
+<main>
+<section id="d1" class="card">
+<h2>1. 개발 진행단계 순서도 (검증 → 구축 12주 → 파일럿 12주 → 확장)</h2>
+<div class="frame"><pre class="mermaid">flowchart TD
+  classDef gate fill:#FDEBD0,stroke:#B86A0E,color:#1B2435
+  classDef main fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef done fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef stop fill:#F4F6FA,stroke:#68717F,color:#1B2435
+
+  S0[&quot;2026.12 해커톤 프로토타입&lt;br/&gt;3분 데모 · 앱 25화면 · 콘솔 11화면 시안&quot;]:::done
+  S1[&quot;문항 확정&lt;br/&gt;MBTI 성향 12문항 · 생활 설문 10문항 · 상태 체크 3문항&quot;]:::done
+  D0{&quot;결정 4가지 끝났나?&lt;br/&gt;앱 형태 · 콘솔 형태 · 서버 비용 · 일정&quot;}:::gate
+  S2[&quot;린 검증 (2~4주, 개발 없이)&lt;br/&gt;청년센터·청년미래센터 3곳 제안서&lt;br/&gt;청년 10명 인터뷰 · 시안으로 클릭 테스트&quot;]:::main
+  D1{&quot;1개 생활권 협약&lt;br/&gt;또는 사전 의향서 확보?&quot;}:::gate
+  R1[&quot;대상·문턱 재정의&lt;br/&gt;제안 대상 기관 바꾸기&quot;]:::stop
+  W1[&quot;1~2주 설계·환경&lt;br/&gt;요구 확정 · schema.sql 적용 · docker compose up&quot;]:::main
+  W2[&quot;3~8주 핵심 개발&lt;br/&gt;앱(Capacitor) · api · 콘솔(Tauri)&lt;br/&gt;AI 추천 · 승인함 · 포인트 원장&quot;]:::main
+  W3[&quot;9~10주 데이터·파트너&lt;br/&gt;현장 미리보기 60곳 · 제휴 상점 15곳 · QR 설치&quot;]:::main
+  W4[&quot;11~12주 시험·점검&lt;br/&gt;E2E 시나리오 · RLS·보안 검토 · 부하 시험&quot;]:::main
+  D2{&quot;구축 완료 점검&lt;br/&gt;E2E 통과 · 보안 지적 0건?&quot;}:::gate
+  F1[&quot;보완 (최대 2주)&quot;]:::stop
+  P1[&quot;13~24주 파일럿 운영&lt;br/&gt;청년 300명 · 프로그램 6회 · 월간 리포트&quot;]:::main
+  D3{&quot;파일럿 평가&lt;br/&gt;30일 내 첫 참여 25% 이상?&lt;br/&gt;다음 단계 이동 · 보상 끝난 뒤 참여&quot;}:::gate
+  N1[&quot;문턱 원인 분석&lt;br/&gt;단계·보상·미리보기 조정 후 재시도&quot;]:::stop
+  X1[&quot;기관 연계 (2027.4~6)&lt;br/&gt;청년센터·청년미래센터 운영 계약 · 월간 집계 리포트&quot;]:::done
+  X2[&quot;참여 확장 (2027 하반기)&lt;br/&gt;3~4단계 활동 · 봉사 · 직무 체험 연결&quot;]:::done
+  X3[&quot;다지역 (2028~)&lt;br/&gt;지자체별 설치형 운영 · 회복 지원기관 연동&quot;]:::done
+
+  R0[&quot;결정 회의 (1주)&lt;br/&gt;기획서 17장 결정표&quot;]:::stop
+  S0 --&gt; S1 --&gt; S2 --&gt; D1
+  D1 -- &quot;아니오&quot; --&gt; R1 --&gt; S2
+  D1 -- &quot;예&quot; --&gt; D0
+  D0 -- &quot;아니오&quot; --&gt; R0 --&gt; D0
+  D0 -- &quot;예&quot; --&gt; W1 --&gt; W2 --&gt; W3 --&gt; W4 --&gt; D2
+  D2 -- &quot;아니오&quot; --&gt; F1 --&gt; D2
+  D2 -- &quot;예&quot; --&gt; P1 --&gt; D3
+  D3 -- &quot;아니오&quot; --&gt; N1 --&gt; P1
+  D3 -- &quot;예&quot; --&gt; X1 --&gt; X2 --&gt; X3</pre></div>
+<details><summary>Mermaid 원본 보기</summary><pre class="src"><code>flowchart TD
+  classDef gate fill:#FDEBD0,stroke:#B86A0E,color:#1B2435
+  classDef main fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef done fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef stop fill:#F4F6FA,stroke:#68717F,color:#1B2435
+
+  S0[&quot;2026.12 해커톤 프로토타입&lt;br/&gt;3분 데모 · 앱 25화면 · 콘솔 11화면 시안&quot;]:::done
+  S1[&quot;문항 확정&lt;br/&gt;MBTI 성향 12문항 · 생활 설문 10문항 · 상태 체크 3문항&quot;]:::done
+  D0{&quot;결정 4가지 끝났나?&lt;br/&gt;앱 형태 · 콘솔 형태 · 서버 비용 · 일정&quot;}:::gate
+  S2[&quot;린 검증 (2~4주, 개발 없이)&lt;br/&gt;청년센터·청년미래센터 3곳 제안서&lt;br/&gt;청년 10명 인터뷰 · 시안으로 클릭 테스트&quot;]:::main
+  D1{&quot;1개 생활권 협약&lt;br/&gt;또는 사전 의향서 확보?&quot;}:::gate
+  R1[&quot;대상·문턱 재정의&lt;br/&gt;제안 대상 기관 바꾸기&quot;]:::stop
+  W1[&quot;1~2주 설계·환경&lt;br/&gt;요구 확정 · schema.sql 적용 · docker compose up&quot;]:::main
+  W2[&quot;3~8주 핵심 개발&lt;br/&gt;앱(Capacitor) · api · 콘솔(Tauri)&lt;br/&gt;AI 추천 · 승인함 · 포인트 원장&quot;]:::main
+  W3[&quot;9~10주 데이터·파트너&lt;br/&gt;현장 미리보기 60곳 · 제휴 상점 15곳 · QR 설치&quot;]:::main
+  W4[&quot;11~12주 시험·점검&lt;br/&gt;E2E 시나리오 · RLS·보안 검토 · 부하 시험&quot;]:::main
+  D2{&quot;구축 완료 점검&lt;br/&gt;E2E 통과 · 보안 지적 0건?&quot;}:::gate
+  F1[&quot;보완 (최대 2주)&quot;]:::stop
+  P1[&quot;13~24주 파일럿 운영&lt;br/&gt;청년 300명 · 프로그램 6회 · 월간 리포트&quot;]:::main
+  D3{&quot;파일럿 평가&lt;br/&gt;30일 내 첫 참여 25% 이상?&lt;br/&gt;다음 단계 이동 · 보상 끝난 뒤 참여&quot;}:::gate
+  N1[&quot;문턱 원인 분석&lt;br/&gt;단계·보상·미리보기 조정 후 재시도&quot;]:::stop
+  X1[&quot;기관 연계 (2027.4~6)&lt;br/&gt;청년센터·청년미래센터 운영 계약 · 월간 집계 리포트&quot;]:::done
+  X2[&quot;참여 확장 (2027 하반기)&lt;br/&gt;3~4단계 활동 · 봉사 · 직무 체험 연결&quot;]:::done
+  X3[&quot;다지역 (2028~)&lt;br/&gt;지자체별 설치형 운영 · 회복 지원기관 연동&quot;]:::done
+
+  R0[&quot;결정 회의 (1주)&lt;br/&gt;기획서 17장 결정표&quot;]:::stop
+  S0 --&gt; S1 --&gt; S2 --&gt; D1
+  D1 -- &quot;아니오&quot; --&gt; R1 --&gt; S2
+  D1 -- &quot;예&quot; --&gt; D0
+  D0 -- &quot;아니오&quot; --&gt; R0 --&gt; D0
+  D0 -- &quot;예&quot; --&gt; W1 --&gt; W2 --&gt; W3 --&gt; W4 --&gt; D2
+  D2 -- &quot;아니오&quot; --&gt; F1 --&gt; D2
+  D2 -- &quot;예&quot; --&gt; P1 --&gt; D3
+  D3 -- &quot;아니오&quot; --&gt; N1 --&gt; P1
+  D3 -- &quot;예&quot; --&gt; X1 --&gt; X2 --&gt; X3</code></pre></details>
+</section><section id="d2" class="card">
+<h2>2. 청년 서비스 흐름 (데모 8단계와 같은 순서)</h2>
+<div class="frame"><pre class="mermaid">flowchart TD
+  classDef ai fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef rule fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef opt fill:#FFFFFF,stroke:#68717F,stroke-dasharray:4 3,color:#1B2435
+
+  A1[&quot;소셜 로그인&lt;br/&gt;카카오·네이버·Apple·Google&lt;br/&gt;+500P&quot;]:::rule --&gt; A2[&quot;첫 화면&lt;br/&gt;오늘은 어떻게 즐기고 싶나요?&lt;br/&gt;관심 · 오늘의 방식 0~3&quot;]:::rule
+  A2 -.-&gt; O1[&quot;MBTI 성향 테스트&lt;br/&gt;12문항 · +300P (선택)&quot;]:::opt
+  A2 -.-&gt; O2[&quot;생활 설문&lt;br/&gt;10문항 · +300P (선택)&quot;]:::opt
+  A2 --&gt; B1[&quot;오늘의 할 일 1~3개&lt;br/&gt;추천 이유 한 줄&quot;]:::ai
+  O1 -.-&gt; B1
+  O2 -.-&gt; B1
+  B1 --&gt; B2[&quot;현장 미리보기 4문항&lt;br/&gt;원문 값 + AI 요약 + 근거&quot;]:::ai
+  B2 --&gt; B3[&quot;이동 비용&lt;br/&gt;왕복 교통비 · 받는 포인트&quot;]:::rule
+  B3 --&gt; C1{&quot;도착 또는 신청&quot;}
+  C1 -- &quot;신청&quot; --&gt; C0[&quot;신청 완료&lt;br/&gt;캘린더 점선 · 전날 알림&quot;]:::rule
+  C1 -- &quot;도착&quot; --&gt; C2[&quot;QR 인증&lt;br/&gt;60초 토큰 · 50m 안&quot;]:::rule
+  C2 --&gt; C3[&quot;출석 도장&lt;br/&gt;하루 1회 · +50P&quot;]:::rule
+  C3 --&gt; C4[&quot;어땠나요?&lt;br/&gt;3택 · 한 줄 소감 · +50P&quot;]:::ai
+  C4 --&gt; C5[&quot;다음 걸음&lt;br/&gt;같은 단계 / 한 칸 위 / 한 칸 아래&quot;]:::ai
+  C5 --&gt; A2
+  C3 --&gt; D1[&quot;포인트 원장&quot;]:::rule --&gt; D2[&quot;동네 가게 쿠폰&quot;]:::rule
+  C2 -. &quot;같은 기기·짧은 간격&quot; .-&gt; H1[&quot;적립 보류 (L1)&lt;br/&gt;운영자 확인&quot;]:::rule</pre></div>
+<details><summary>Mermaid 원본 보기</summary><pre class="src"><code>flowchart TD
+  classDef ai fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef rule fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef opt fill:#FFFFFF,stroke:#68717F,stroke-dasharray:4 3,color:#1B2435
+
+  A1[&quot;소셜 로그인&lt;br/&gt;카카오·네이버·Apple·Google&lt;br/&gt;+500P&quot;]:::rule --&gt; A2[&quot;첫 화면&lt;br/&gt;오늘은 어떻게 즐기고 싶나요?&lt;br/&gt;관심 · 오늘의 방식 0~3&quot;]:::rule
+  A2 -.-&gt; O1[&quot;MBTI 성향 테스트&lt;br/&gt;12문항 · +300P (선택)&quot;]:::opt
+  A2 -.-&gt; O2[&quot;생활 설문&lt;br/&gt;10문항 · +300P (선택)&quot;]:::opt
+  A2 --&gt; B1[&quot;오늘의 할 일 1~3개&lt;br/&gt;추천 이유 한 줄&quot;]:::ai
+  O1 -.-&gt; B1
+  O2 -.-&gt; B1
+  B1 --&gt; B2[&quot;현장 미리보기 4문항&lt;br/&gt;원문 값 + AI 요약 + 근거&quot;]:::ai
+  B2 --&gt; B3[&quot;이동 비용&lt;br/&gt;왕복 교통비 · 받는 포인트&quot;]:::rule
+  B3 --&gt; C1{&quot;도착 또는 신청&quot;}
+  C1 -- &quot;신청&quot; --&gt; C0[&quot;신청 완료&lt;br/&gt;캘린더 점선 · 전날 알림&quot;]:::rule
+  C1 -- &quot;도착&quot; --&gt; C2[&quot;QR 인증&lt;br/&gt;60초 토큰 · 50m 안&quot;]:::rule
+  C2 --&gt; C3[&quot;출석 도장&lt;br/&gt;하루 1회 · +50P&quot;]:::rule
+  C3 --&gt; C4[&quot;어땠나요?&lt;br/&gt;3택 · 한 줄 소감 · +50P&quot;]:::ai
+  C4 --&gt; C5[&quot;다음 걸음&lt;br/&gt;같은 단계 / 한 칸 위 / 한 칸 아래&quot;]:::ai
+  C5 --&gt; A2
+  C3 --&gt; D1[&quot;포인트 원장&quot;]:::rule --&gt; D2[&quot;동네 가게 쿠폰&quot;]:::rule
+  C2 -. &quot;같은 기기·짧은 간격&quot; .-&gt; H1[&quot;적립 보류 (L1)&lt;br/&gt;운영자 확인&quot;]:::rule</code></pre></details>
+</section><section id="d3" class="card">
+<h2>3. ‘오늘의 할 일’ 추천 파이프라인 (RAG · 매일 06:00)</h2>
+<div class="frame"><pre class="mermaid">flowchart TD
+  classDef code fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef llm fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef data fill:#F4F6FA,stroke:#68717F,color:#1B2435
+
+  T[&quot;cron 06:00&lt;br/&gt;ai-worker&quot;]:::code --&gt; U[&quot;사용자별 입력 모으기&lt;br/&gt;오늘의 방식 · MBTI 4축 · 생활 설문&lt;br/&gt;최근 4주 활동 · 날씨&quot;]:::data
+  U --&gt; F[&quot;① 걸러내기 (코드)&lt;br/&gt;candidate_events()&lt;br/&gt;단계 · 거리 · 예산 · 날짜 · 숨긴 행사&quot;]:::code
+  F --&gt; V[&quot;② 찾기 (pgvector)&lt;br/&gt;취향 임베딩과 가까운 20개&lt;br/&gt;HNSW · cosine&quot;]:::code
+  V --&gt; W[&quot;가중치 (코드)&lt;br/&gt;α = min(활동 수 / 5, 1)&lt;br/&gt;점수 = 유사도 + (1-α)·성향 + α·습관&quot;]:::code
+  W --&gt; L[&quot;③ 고르기 (LLM)&lt;br/&gt;후보 20개 중 1~3개 + 이유 한 줄&lt;br/&gt;JSON 구조화 출력&quot;]:::llm
+  L --&gt; C{&quot;검증 (코드)&lt;br/&gt;후보 안의 id인가? · 금액 재계산&lt;br/&gt;금지어(고립·진단) 없음?&quot;}:::code
+  C -- &quot;통과&quot; --&gt; R[&quot;recommendations 저장&lt;br/&gt;rank 1~3&quot;]:::data
+  C -- &quot;실패&quot; --&gt; B[&quot;규칙 기반 상위 3개로 대체&quot;]:::code --&gt; R
+  R --&gt; A[&quot;앱 홈 · 오늘의 할 일&quot;]:::data
+  A --&gt; FB[&quot;④ 배우기&lt;br/&gt;노출·상세·dismiss·어땠나요?&quot;]:::data --&gt; U</pre></div>
+<details><summary>Mermaid 원본 보기</summary><pre class="src"><code>flowchart TD
+  classDef code fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef llm fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef data fill:#F4F6FA,stroke:#68717F,color:#1B2435
+
+  T[&quot;cron 06:00&lt;br/&gt;ai-worker&quot;]:::code --&gt; U[&quot;사용자별 입력 모으기&lt;br/&gt;오늘의 방식 · MBTI 4축 · 생활 설문&lt;br/&gt;최근 4주 활동 · 날씨&quot;]:::data
+  U --&gt; F[&quot;① 걸러내기 (코드)&lt;br/&gt;candidate_events()&lt;br/&gt;단계 · 거리 · 예산 · 날짜 · 숨긴 행사&quot;]:::code
+  F --&gt; V[&quot;② 찾기 (pgvector)&lt;br/&gt;취향 임베딩과 가까운 20개&lt;br/&gt;HNSW · cosine&quot;]:::code
+  V --&gt; W[&quot;가중치 (코드)&lt;br/&gt;α = min(활동 수 / 5, 1)&lt;br/&gt;점수 = 유사도 + (1-α)·성향 + α·습관&quot;]:::code
+  W --&gt; L[&quot;③ 고르기 (LLM)&lt;br/&gt;후보 20개 중 1~3개 + 이유 한 줄&lt;br/&gt;JSON 구조화 출력&quot;]:::llm
+  L --&gt; C{&quot;검증 (코드)&lt;br/&gt;후보 안의 id인가? · 금액 재계산&lt;br/&gt;금지어(고립·진단) 없음?&quot;}:::code
+  C -- &quot;통과&quot; --&gt; R[&quot;recommendations 저장&lt;br/&gt;rank 1~3&quot;]:::data
+  C -- &quot;실패&quot; --&gt; B[&quot;규칙 기반 상위 3개로 대체&quot;]:::code --&gt; R
+  R --&gt; A[&quot;앱 홈 · 오늘의 할 일&quot;]:::data
+  A --&gt; FB[&quot;④ 배우기&lt;br/&gt;노출·상세·dismiss·어땠나요?&quot;]:::data --&gt; U</code></pre></details>
+</section><section id="d4" class="card">
+<h2>4. AI 에이전트 권한 등급과 승인 흐름 (L0~L3)</h2>
+<div class="frame"><pre class="mermaid">flowchart TD
+  classDef l0 fill:#F4F6FA,stroke:#68717F,color:#1B2435
+  classDef l1 fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef l2 fill:#FDEBD0,stroke:#B86A0E,color:#1B2435
+  classDef l3 fill:#FDECEA,stroke:#B42318,color:#1B2435
+  classDef log fill:#E2F2EF,stroke:#09796D,color:#1B2435
+
+  A[&quot;에이전트 작업 요청&lt;br/&gt;수집 · 미리보기 · 추천 · 리포트 · 감시&quot;] --&gt; O{&quot;오케스트레이터&lt;br/&gt;agent_permissions 등급 확인&quot;}
+  O -- &quot;L0 조회·요약&quot; --&gt; E0[&quot;바로 실행&lt;br/&gt;추천 생성 · 소감 요약&quot;]:::l0
+  O -- &quot;L1 규칙 실행&quot; --&gt; E1[&quot;실행 후 사후 보고&lt;br/&gt;원문 저장 · 적립 보류&quot;]:::l1
+  O -- &quot;L2 승인 후 실행&quot; --&gt; P[&quot;agent_proposals 승인함&lt;br/&gt;데스크톱 · 모바일&quot;]:::l2
+  O -- &quot;L3 제안만&quot; --&gt; H[&quot;사람이 직접 실행&lt;br/&gt;포인트 규칙·예산·계약&quot;]:::l3
+  P --&gt; D{&quot;운영자 결정&lt;br/&gt;decide_proposal()&quot;}
+  D -- &quot;승인&quot; --&gt; E2[&quot;실행&lt;br/&gt;행사 게시 · 캠페인 · 리포트 제출&quot;]:::l2
+  D -- &quot;반려&quot; --&gt; RJ[&quot;반려 · 다음 제안에 반영&quot;]:::l0
+  E0 --&gt; LOG[&quot;audit_log&lt;br/&gt;고치거나 지울 수 없음&quot;]:::log
+  E1 --&gt; LOG
+  E2 --&gt; LOG
+  RJ --&gt; LOG
+  H --&gt; LOG</pre></div>
+<details><summary>Mermaid 원본 보기</summary><pre class="src"><code>flowchart TD
+  classDef l0 fill:#F4F6FA,stroke:#68717F,color:#1B2435
+  classDef l1 fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef l2 fill:#FDEBD0,stroke:#B86A0E,color:#1B2435
+  classDef l3 fill:#FDECEA,stroke:#B42318,color:#1B2435
+  classDef log fill:#E2F2EF,stroke:#09796D,color:#1B2435
+
+  A[&quot;에이전트 작업 요청&lt;br/&gt;수집 · 미리보기 · 추천 · 리포트 · 감시&quot;] --&gt; O{&quot;오케스트레이터&lt;br/&gt;agent_permissions 등급 확인&quot;}
+  O -- &quot;L0 조회·요약&quot; --&gt; E0[&quot;바로 실행&lt;br/&gt;추천 생성 · 소감 요약&quot;]:::l0
+  O -- &quot;L1 규칙 실행&quot; --&gt; E1[&quot;실행 후 사후 보고&lt;br/&gt;원문 저장 · 적립 보류&quot;]:::l1
+  O -- &quot;L2 승인 후 실행&quot; --&gt; P[&quot;agent_proposals 승인함&lt;br/&gt;데스크톱 · 모바일&quot;]:::l2
+  O -- &quot;L3 제안만&quot; --&gt; H[&quot;사람이 직접 실행&lt;br/&gt;포인트 규칙·예산·계약&quot;]:::l3
+  P --&gt; D{&quot;운영자 결정&lt;br/&gt;decide_proposal()&quot;}
+  D -- &quot;승인&quot; --&gt; E2[&quot;실행&lt;br/&gt;행사 게시 · 캠페인 · 리포트 제출&quot;]:::l2
+  D -- &quot;반려&quot; --&gt; RJ[&quot;반려 · 다음 제안에 반영&quot;]:::l0
+  E0 --&gt; LOG[&quot;audit_log&lt;br/&gt;고치거나 지울 수 없음&quot;]:::log
+  E1 --&gt; LOG
+  E2 --&gt; LOG
+  RJ --&gt; LOG
+  H --&gt; LOG</code></pre></details>
+</section><section id="d5" class="card">
+<h2>5. QR 인증 → 출석 → 적립 시퀀스</h2>
+<div class="frame"><pre class="mermaid">sequenceDiagram
+  autonumber
+  participant Q as 현장 QR 화면
+  participant App as 청년 앱 (Capacitor)
+  participant API as api 컨테이너
+  participant DB as db (Postgres)
+  participant RT as realtime
+  participant C as 기관 콘솔 (Tauri)
+  Q-&gt;&gt;Q: 60초마다 HMAC 토큰 새로 그림
+  App-&gt;&gt;API: POST /checkin (토큰, 위치, 기기 ID)
+  API-&gt;&gt;API: HMAC 검증 · 토큰 시간 단계 확인
+  API-&gt;&gt;DB: do_checkin(user, site, step, lat, lng, device)
+  DB-&gt;&gt;DB: 50m 확인 · 같은 스팟 하루 1회 · 같은 기기 규칙
+  alt 정상
+    DB-&gt;&gt;DB: award_points 참여 + 첫 참여 보너스 (한 트랜잭션)
+  else 의심
+    DB-&gt;&gt;DB: point_holds 보류 (L1) · audit_log
+  end
+  DB--&gt;&gt;API: checkin_id, status, points
+  API--&gt;&gt;App: 출석 캘린더로 이동
+  App-&gt;&gt;API: POST /attendance
+  API-&gt;&gt;DB: stamp_attendance(user) · +50P (하루 1회)
+  DB-&gt;&gt;RT: org_live_counters 변경
+  RT--&gt;&gt;C: 현황 숫자 실시간 반영 (개인 정보 없음)</pre></div>
+<details><summary>Mermaid 원본 보기</summary><pre class="src"><code>sequenceDiagram
+  autonumber
+  participant Q as 현장 QR 화면
+  participant App as 청년 앱 (Capacitor)
+  participant API as api 컨테이너
+  participant DB as db (Postgres)
+  participant RT as realtime
+  participant C as 기관 콘솔 (Tauri)
+  Q-&gt;&gt;Q: 60초마다 HMAC 토큰 새로 그림
+  App-&gt;&gt;API: POST /checkin (토큰, 위치, 기기 ID)
+  API-&gt;&gt;API: HMAC 검증 · 토큰 시간 단계 확인
+  API-&gt;&gt;DB: do_checkin(user, site, step, lat, lng, device)
+  DB-&gt;&gt;DB: 50m 확인 · 같은 스팟 하루 1회 · 같은 기기 규칙
+  alt 정상
+    DB-&gt;&gt;DB: award_points 참여 + 첫 참여 보너스 (한 트랜잭션)
+  else 의심
+    DB-&gt;&gt;DB: point_holds 보류 (L1) · audit_log
+  end
+  DB--&gt;&gt;API: checkin_id, status, points
+  API--&gt;&gt;App: 출석 캘린더로 이동
+  App-&gt;&gt;API: POST /attendance
+  API-&gt;&gt;DB: stamp_attendance(user) · +50P (하루 1회)
+  DB-&gt;&gt;RT: org_live_counters 변경
+  RT--&gt;&gt;C: 현황 숫자 실시간 반영 (개인 정보 없음)</code></pre></details>
+</section><section id="d6" class="card">
+<h2>6. Docker Compose 서비스 구성</h2>
+<div class="frame"><pre class="mermaid">flowchart LR
+  classDef client fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef svc fill:#FFFFFF,stroke:#13254A,color:#1B2435
+  classDef ext fill:#F4F6FA,stroke:#68717F,color:#1B2435
+
+  subgraph CL[&quot;사용 화면&quot;]
+    Y[&quot;청년 앱&lt;br/&gt;Capacitor Android/iOS&quot;]:::client
+    T[&quot;기관 콘솔&lt;br/&gt;Tauri 데스크톱&quot;]:::client
+    M[&quot;모바일 승인함&quot;]:::client
+    QR[&quot;현장 QR 화면&quot;]:::client
+  end
+  subgraph DC[&quot;docker compose up&quot;]
+    CA[&quot;caddy&lt;br/&gt;HTTPS 프록시&quot;]:::svc
+    API[&quot;api&lt;br/&gt;Next.js 서버&quot;]:::svc
+    AU[&quot;auth&lt;br/&gt;소셜 로그인 (Supabase Auth)&quot;]:::svc
+    RT[&quot;realtime&lt;br/&gt;구독&quot;]:::svc
+    DB[(&quot;db&lt;br/&gt;Postgres + pgvector&quot;)]:::svc
+    AI[&quot;ai-worker&lt;br/&gt;추천·수집·리포트&quot;]:::svc
+    DW[&quot;dashboard-web&lt;br/&gt;콘솔 웹 화면&quot;]:::svc
+  end
+  subgraph EX[&quot;외부 연동&quot;]
+    P1[&quot;문화포털 · 공공데이터 API&quot;]:::ext
+    P2[&quot;구청·문화재단 공지&quot;]:::ext
+    P3[&quot;카카오 로그인 · 지도&quot;]:::ext
+    P4[&quot;대중교통 경로 API&quot;]:::ext
+    P5[&quot;LLM API (Claude · OpenAI)&quot;]:::ext
+  end
+  Y --&gt; CA
+  T --&gt; CA
+  M --&gt; CA
+  QR --&gt; CA
+  CA --&gt; API
+  CA --&gt; AU
+  CA --&gt; RT
+  CA --&gt; DW
+  API --&gt; DB
+  AU --&gt; DB
+  RT --&gt; DB
+  AI --&gt; DB
+  AI --&gt; P1
+  AI --&gt; P2
+  AI --&gt; P5
+  API --&gt; P4
+  AU --&gt; P3</pre></div>
+<details><summary>Mermaid 원본 보기</summary><pre class="src"><code>flowchart LR
+  classDef client fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef svc fill:#FFFFFF,stroke:#13254A,color:#1B2435
+  classDef ext fill:#F4F6FA,stroke:#68717F,color:#1B2435
+
+  subgraph CL[&quot;사용 화면&quot;]
+    Y[&quot;청년 앱&lt;br/&gt;Capacitor Android/iOS&quot;]:::client
+    T[&quot;기관 콘솔&lt;br/&gt;Tauri 데스크톱&quot;]:::client
+    M[&quot;모바일 승인함&quot;]:::client
+    QR[&quot;현장 QR 화면&quot;]:::client
+  end
+  subgraph DC[&quot;docker compose up&quot;]
+    CA[&quot;caddy&lt;br/&gt;HTTPS 프록시&quot;]:::svc
+    API[&quot;api&lt;br/&gt;Next.js 서버&quot;]:::svc
+    AU[&quot;auth&lt;br/&gt;소셜 로그인 (Supabase Auth)&quot;]:::svc
+    RT[&quot;realtime&lt;br/&gt;구독&quot;]:::svc
+    DB[(&quot;db&lt;br/&gt;Postgres + pgvector&quot;)]:::svc
+    AI[&quot;ai-worker&lt;br/&gt;추천·수집·리포트&quot;]:::svc
+    DW[&quot;dashboard-web&lt;br/&gt;콘솔 웹 화면&quot;]:::svc
+  end
+  subgraph EX[&quot;외부 연동&quot;]
+    P1[&quot;문화포털 · 공공데이터 API&quot;]:::ext
+    P2[&quot;구청·문화재단 공지&quot;]:::ext
+    P3[&quot;카카오 로그인 · 지도&quot;]:::ext
+    P4[&quot;대중교통 경로 API&quot;]:::ext
+    P5[&quot;LLM API (Claude · OpenAI)&quot;]:::ext
+  end
+  Y --&gt; CA
+  T --&gt; CA
+  M --&gt; CA
+  QR --&gt; CA
+  CA --&gt; API
+  CA --&gt; AU
+  CA --&gt; RT
+  CA --&gt; DW
+  API --&gt; DB
+  AU --&gt; DB
+  RT --&gt; DB
+  AI --&gt; DB
+  AI --&gt; P1
+  AI --&gt; P2
+  AI --&gt; P5
+  API --&gt; P4
+  AU --&gt; P3</code></pre></details>
+</section><section id="d7" class="card">
+<h2>7. 데이터 모델 (주요 테이블 · 전체 40개는 db/schema.sql)</h2>
+<div class="frame"><pre class="mermaid">erDiagram
+  orgs ||--o{ neighborhoods : &quot;생활권&quot;
+  orgs ||--o{ org_members : &quot;운영자&quot;
+  orgs ||--o{ events : &quot;운영&quot;
+  orgs ||--o{ org_links : &quot;상담사 링크&quot;
+  orgs ||--o{ partners : &quot;제휴&quot;
+  orgs ||--o{ agent_proposals : &quot;승인함&quot;
+  orgs ||--o{ audit_log : &quot;기록&quot;
+  profiles }o--|| orgs : &quot;소속&quot;
+  profiles }o--o| neighborhoods : &quot;동네&quot;
+  profiles ||--o{ survey_responses : &quot;응답&quot;
+  profiles ||--o| mbti_results : &quot;성향&quot;
+  profiles ||--o| user_preferences : &quot;선호&quot;
+  profiles ||--o| user_taste_embeddings : &quot;취향 벡터&quot;
+  profiles ||--o{ recommendations : &quot;오늘의 할 일&quot;
+  profiles ||--o{ checkins : &quot;인증&quot;
+  profiles ||--o{ attendance : &quot;출석&quot;
+  profiles ||--o{ points_ledger : &quot;원장&quot;
+  profiles ||--o| point_balances : &quot;잔액&quot;
+  profiles ||--o{ coupon_issues : &quot;쿠폰&quot;
+  surveys ||--o{ survey_questions : &quot;문항&quot;
+  survey_questions ||--o{ survey_responses : &quot;답&quot;
+  venues ||--o{ events : &quot;장소&quot;
+  event_sources ||--o{ events : &quot;원문&quot;
+  events ||--o| event_previews : &quot;미리보기&quot;
+  events ||--o| event_embeddings : &quot;임베딩&quot;
+  events ||--o{ qr_sites : &quot;QR 스팟&quot;
+  qr_sites ||--o{ checkins : &quot;인증&quot;
+  checkins ||--o| attendance : &quot;도장&quot;
+  checkins ||--o| feedback : &quot;어땠나요&quot;
+  checkins ||--o{ point_holds : &quot;보류&quot;
+  partners ||--o{ coupons : &quot;쿠폰&quot;
+  coupons ||--o{ coupon_issues : &quot;발급&quot;
+  points_ledger ||--o| coupon_issues : &quot;차감&quot;
+  agents ||--o{ agent_permissions : &quot;권한&quot;
+  agents ||--o{ agent_proposals : &quot;제안&quot;
+  agents ||--o{ agent_runs : &quot;실행&quot;
+
+  profiles {
+    uuid id PK
+    text nickname
+    text age_band
+    smallint today_mode
+    smallint current_stage
+    bool suggest_next
+  }
+  events {
+    uuid id PK
+    smallint stage
+    smallint burden_score
+    int cost_won
+    int reward_points
+    event_status status
+  }
+  checkins {
+    uuid id PK
+    bigint token_step
+    int distance_m
+    text device_id
+    date local_date
+    checkin_status status
+  }
+  points_ledger {
+    bigint id PK
+    int amount
+    ledger_reason reason
+    text idempotency_key UK
+    int balance_after
+  }
+  mbti_results {
+    uuid user_id PK
+    char mbti_type
+    text source
+  }
+  agent_proposals {
+    bigint id PK
+    permission_level level
+    proposal_status status
+    jsonb payload
+  }</pre></div>
+<details><summary>Mermaid 원본 보기</summary><pre class="src"><code>erDiagram
+  orgs ||--o{ neighborhoods : &quot;생활권&quot;
+  orgs ||--o{ org_members : &quot;운영자&quot;
+  orgs ||--o{ events : &quot;운영&quot;
+  orgs ||--o{ org_links : &quot;상담사 링크&quot;
+  orgs ||--o{ partners : &quot;제휴&quot;
+  orgs ||--o{ agent_proposals : &quot;승인함&quot;
+  orgs ||--o{ audit_log : &quot;기록&quot;
+  profiles }o--|| orgs : &quot;소속&quot;
+  profiles }o--o| neighborhoods : &quot;동네&quot;
+  profiles ||--o{ survey_responses : &quot;응답&quot;
+  profiles ||--o| mbti_results : &quot;성향&quot;
+  profiles ||--o| user_preferences : &quot;선호&quot;
+  profiles ||--o| user_taste_embeddings : &quot;취향 벡터&quot;
+  profiles ||--o{ recommendations : &quot;오늘의 할 일&quot;
+  profiles ||--o{ checkins : &quot;인증&quot;
+  profiles ||--o{ attendance : &quot;출석&quot;
+  profiles ||--o{ points_ledger : &quot;원장&quot;
+  profiles ||--o| point_balances : &quot;잔액&quot;
+  profiles ||--o{ coupon_issues : &quot;쿠폰&quot;
+  surveys ||--o{ survey_questions : &quot;문항&quot;
+  survey_questions ||--o{ survey_responses : &quot;답&quot;
+  venues ||--o{ events : &quot;장소&quot;
+  event_sources ||--o{ events : &quot;원문&quot;
+  events ||--o| event_previews : &quot;미리보기&quot;
+  events ||--o| event_embeddings : &quot;임베딩&quot;
+  events ||--o{ qr_sites : &quot;QR 스팟&quot;
+  qr_sites ||--o{ checkins : &quot;인증&quot;
+  checkins ||--o| attendance : &quot;도장&quot;
+  checkins ||--o| feedback : &quot;어땠나요&quot;
+  checkins ||--o{ point_holds : &quot;보류&quot;
+  partners ||--o{ coupons : &quot;쿠폰&quot;
+  coupons ||--o{ coupon_issues : &quot;발급&quot;
+  points_ledger ||--o| coupon_issues : &quot;차감&quot;
+  agents ||--o{ agent_permissions : &quot;권한&quot;
+  agents ||--o{ agent_proposals : &quot;제안&quot;
+  agents ||--o{ agent_runs : &quot;실행&quot;
+
+  profiles {
+    uuid id PK
+    text nickname
+    text age_band
+    smallint today_mode
+    smallint current_stage
+    bool suggest_next
+  }
+  events {
+    uuid id PK
+    smallint stage
+    smallint burden_score
+    int cost_won
+    int reward_points
+    event_status status
+  }
+  checkins {
+    uuid id PK
+    bigint token_step
+    int distance_m
+    text device_id
+    date local_date
+    checkin_status status
+  }
+  points_ledger {
+    bigint id PK
+    int amount
+    ledger_reason reason
+    text idempotency_key UK
+    int balance_after
+  }
+  mbti_results {
+    uuid user_id PK
+    char mbti_type
+    text source
+  }
+  agent_proposals {
+    bigint id PK
+    permission_level level
+    proposal_status status
+    jsonb payload
+  }</code></pre></details>
+</section>
+</main>
+<footer>원본 파일: diagrams/*.mmd · 데이터베이스 전체 정의: db/schema.sql · 설명: YOUP_개발기획서.md</footer>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "base", securityLevel: "strict",
+    flowchart: { htmlLabels: true, curve: "basis", useMaxWidth: true },
+    themeVariables: { fontFamily: "Pretendard, Noto Sans KR, sans-serif", fontSize: "15px", primaryColor: "#EAF0FA", primaryBorderColor: "#1F5BD8", lineColor: "#68717F", primaryTextColor: "#1B2435" } });
+</script>
+</body>
+</html>

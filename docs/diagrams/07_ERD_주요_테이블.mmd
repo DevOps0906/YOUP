@@ -1,0 +1,80 @@
+erDiagram
+  orgs ||--o{ neighborhoods : "생활권"
+  orgs ||--o{ org_members : "운영자"
+  orgs ||--o{ events : "운영"
+  orgs ||--o{ org_links : "상담사 링크"
+  orgs ||--o{ partners : "제휴"
+  orgs ||--o{ agent_proposals : "승인함"
+  orgs ||--o{ audit_log : "기록"
+  profiles }o--|| orgs : "소속"
+  profiles }o--o| neighborhoods : "동네"
+  profiles ||--o{ survey_responses : "응답"
+  profiles ||--o| mbti_results : "성향"
+  profiles ||--o| user_preferences : "선호"
+  profiles ||--o| user_taste_embeddings : "취향 벡터"
+  profiles ||--o{ recommendations : "오늘의 할 일"
+  profiles ||--o{ checkins : "인증"
+  profiles ||--o{ attendance : "출석"
+  profiles ||--o{ points_ledger : "원장"
+  profiles ||--o| point_balances : "잔액"
+  profiles ||--o{ coupon_issues : "쿠폰"
+  surveys ||--o{ survey_questions : "문항"
+  survey_questions ||--o{ survey_responses : "답"
+  venues ||--o{ events : "장소"
+  event_sources ||--o{ events : "원문"
+  events ||--o| event_previews : "미리보기"
+  events ||--o| event_embeddings : "임베딩"
+  events ||--o{ qr_sites : "QR 스팟"
+  qr_sites ||--o{ checkins : "인증"
+  checkins ||--o| attendance : "도장"
+  checkins ||--o| feedback : "어땠나요"
+  checkins ||--o{ point_holds : "보류"
+  partners ||--o{ coupons : "쿠폰"
+  coupons ||--o{ coupon_issues : "발급"
+  points_ledger ||--o| coupon_issues : "차감"
+  agents ||--o{ agent_permissions : "권한"
+  agents ||--o{ agent_proposals : "제안"
+  agents ||--o{ agent_runs : "실행"
+
+  profiles {
+    uuid id PK
+    text nickname
+    text age_band
+    smallint today_mode
+    smallint current_stage
+    bool suggest_next
+  }
+  events {
+    uuid id PK
+    smallint stage
+    smallint burden_score
+    int cost_won
+    int reward_points
+    event_status status
+  }
+  checkins {
+    uuid id PK
+    bigint token_step
+    int distance_m
+    text device_id
+    date local_date
+    checkin_status status
+  }
+  points_ledger {
+    bigint id PK
+    int amount
+    ledger_reason reason
+    text idempotency_key UK
+    int balance_after
+  }
+  mbti_results {
+    uuid user_id PK
+    char mbti_type
+    text source
+  }
+  agent_proposals {
+    bigint id PK
+    permission_level level
+    proposal_status status
+    jsonb payload
+  }

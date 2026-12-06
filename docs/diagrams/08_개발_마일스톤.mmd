@@ -1,0 +1,23 @@
+flowchart TD
+  classDef ms fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef gate fill:#FDEBD0,stroke:#8A4B00,color:#1B2435
+  classDef par fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef done fill:#F4F6FA,stroke:#68717F,color:#1B2435
+  P0["사전: 기관 1곳 협약 또는 의향서<br/>결정 사항 9개 정리 (17장)"]:::done
+  M0["M0 · 1~2주 기반<br/>모노레포 · CI · docker compose<br/>0001_init 마이그레이션 · 소셜 로그인 · packages/ui 토큰"]:::ms
+  M1["M1 · 3~4주 핵심 흐름 (AI 없음)<br/>첫 화면 → 규칙 추천 → 수동 미리보기<br/>→ QR → 출석 → 원장 → 콘솔 현황 실시간"]:::ms
+  G1{"휴대폰 인증 →<br/>콘솔 숫자 5초 안 반영?"}:::gate
+  M2["M2 · 5~6주 AI 1차<br/>수집 · 미리보기 초안 · 승인함 · 감사 로그 · RAG 추천"]:::ms
+  N1["6주 · 네이티브 내부 테스트<br/>TestFlight · Play 내부 트랙"]:::par
+  M3["M3 · 7~8주 나머지 기능<br/>MBTI·생활 설문 · 이동 비용·신청 · 피드백·다음 걸음<br/>쿠폰·제휴 · 리포트 · 모바일 승인함"]:::ms
+  M4["M4 · 9~10주 데이터·현장<br/>미리보기 60곳 · 제휴 15곳 QR<br/>Tauri 키오스크 · 스토어 정식 제출"]:::ms
+  M5["M5 · 11~12주 점검<br/>E2E 전체 · 권한 침투 · 부하 · 운영 매뉴얼"]:::ms
+  G2{"구축 완료 점검<br/>E2E 통과 · 보안 지적 0건 · 스토어 승인?"}:::gate
+  F["보완 (최대 2주)"]:::done
+  PL["13~24주 파일럿<br/>청년 300명 · 월간 리포트 3회"]:::par
+  P0 --> M0 --> M1 --> G1
+  G1 -- "아니오" --> M1
+  G1 -- "예" --> M2 --> M3 --> M4 --> M5 --> G2
+  M2 -.-> N1 -.-> M4
+  G2 -- "아니오" --> F --> G2
+  G2 -- "예" --> PL

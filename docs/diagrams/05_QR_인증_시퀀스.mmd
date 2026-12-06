@@ -1,0 +1,24 @@
+sequenceDiagram
+  autonumber
+  participant Q as 현장 QR 화면
+  participant App as 청년 앱 (Capacitor)
+  participant API as api 컨테이너
+  participant DB as db (Postgres)
+  participant RT as realtime
+  participant C as 기관 콘솔 (Tauri)
+  Q->>Q: 60초마다 HMAC 토큰 새로 그림
+  App->>API: POST /checkin (토큰, 위치, 기기 ID)
+  API->>API: HMAC 검증 · 토큰 시간 단계 확인
+  API->>DB: do_checkin(user, site, step, lat, lng, device)
+  DB->>DB: 50m 확인 · 같은 스팟 하루 1회 · 같은 기기 규칙
+  alt 정상
+    DB->>DB: award_points 참여 + 첫 참여 보너스 (한 트랜잭션)
+  else 의심
+    DB->>DB: point_holds 보류 (L1) · audit_log
+  end
+  DB-->>API: checkin_id, status, points
+  API-->>App: 출석 캘린더로 이동
+  App->>API: POST /attendance
+  API->>DB: stamp_attendance(user) · +50P (하루 1회)
+  DB->>RT: org_live_counters 변경
+  RT-->>C: 현황 숫자 실시간 반영 (개인 정보 없음)

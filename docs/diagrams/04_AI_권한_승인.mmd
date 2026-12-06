@@ -1,0 +1,20 @@
+flowchart TD
+  classDef l0 fill:#F4F6FA,stroke:#68717F,color:#1B2435
+  classDef l1 fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef l2 fill:#FDEBD0,stroke:#B86A0E,color:#1B2435
+  classDef l3 fill:#FDECEA,stroke:#B42318,color:#1B2435
+  classDef log fill:#E2F2EF,stroke:#09796D,color:#1B2435
+
+  A["에이전트 작업 요청<br/>수집 · 미리보기 · 추천 · 리포트 · 감시"] --> O{"오케스트레이터<br/>agent_permissions 등급 확인"}
+  O -- "L0 조회·요약" --> E0["바로 실행<br/>추천 생성 · 소감 요약"]:::l0
+  O -- "L1 규칙 실행" --> E1["실행 후 사후 보고<br/>원문 저장 · 적립 보류"]:::l1
+  O -- "L2 승인 후 실행" --> P["agent_proposals 승인함<br/>데스크톱 · 모바일"]:::l2
+  O -- "L3 제안만" --> H["사람이 직접 실행<br/>포인트 규칙·예산·계약"]:::l3
+  P --> D{"운영자 결정<br/>decide_proposal()"}
+  D -- "승인" --> E2["실행<br/>행사 게시 · 캠페인 · 리포트 제출"]:::l2
+  D -- "반려" --> RJ["반려 · 다음 제안에 반영"]:::l0
+  E0 --> LOG["audit_log<br/>고치거나 지울 수 없음"]:::log
+  E1 --> LOG
+  E2 --> LOG
+  RJ --> LOG
+  H --> LOG

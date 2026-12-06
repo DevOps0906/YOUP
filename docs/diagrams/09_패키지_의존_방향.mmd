@@ -1,0 +1,27 @@
+flowchart LR
+  classDef app fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef con fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef srv fill:#FFFFFF,stroke:#13254A,color:#1B2435
+  classDef pkg fill:#F4F6FA,stroke:#68717F,color:#1B2435
+  Y["apps/youth"]:::app
+  C["apps/console"]:::con
+  A["apps/api"]:::srv
+  W["workers/ai"]:::srv
+  UI["@youp/ui"]:::pkg
+  CO["@youp/core"]:::pkg
+  SB["@youp/supabase<br/>anon 키만"]:::pkg
+  DB["@youp/db<br/>마이그레이션 · 타입"]:::pkg
+  CF["@youp/config"]:::pkg
+  Y --> UI
+  Y --> CO
+  Y --> SB
+  C --> UI
+  C --> CO
+  C --> SB
+  A --> CO
+  A --> DB
+  W --> CO
+  W --> DB
+  UI --> CF
+  CO --> DB
+  SB --> DB
