@@ -49,10 +49,6 @@ test('신청하기 → 신청 완료 화면, 하루 전까지 취소하면 불�
 });
 
 test('신청한 날짜가 내 정보 캘린더에 점선(신청함)으로 표시된다 (명세 06)', async ({ browser, request }) => {
-  // 알려진 미구현: MeScreen은 출석(attended) 표시만 넘기고 신청 목록(applied)을 캘린더에 넣지 않는다
-  // (명세 06 구현 메모 "남은 일: 내 정보 캘린더 점선 연결"). 구현되면 이 줄을 지운다.
-  test.fail(true, '내 정보 캘린더 점선 연결 미구현 (명세 06 남은 일)');
-
   const youth = await loginYouth(request);
   const ctx = await browser.newContext();
   await useSession(ctx, 'youth', youth);

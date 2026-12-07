@@ -9,7 +9,7 @@ do $$ declare r record; begin
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.prosecdef
   loop
-    if r.proname in ('decide_hold','decide_proposal','my_org_ids') then
+    if r.proname in ('decide_hold','decide_proposal','submit_report','my_org_ids') then
       if not has_function_privilege('authenticated', r.oid, 'execute') then raise exception 'authenticated lost %', r.sig; end if;
     else
       if has_function_privilege('authenticated', r.oid, 'execute') then raise exception 'authenticated can execute %', r.sig; end if;

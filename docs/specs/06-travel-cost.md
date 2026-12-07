@@ -41,7 +41,8 @@
 - `POST /api/applications` `{eventId}` → 201. 신청 중·참여면 `ALREADY_APPLIED`, 취소했던 건 다시 `applied`. 지난 행사 `EVENT_NOT_OPEN`. `activity_log(apply)` 기록.
 - `PATCH /api/applications/:eventId` `{status:'cancelled'}` → 신청 중이 아니면 `NOT_APPLIED`. 불이익 없음. 공용 preflight가 GET·POST만 알려 이 경로의 OPTIONS가 PATCH를 더한다.
 - `GET /api/applications`: 내 신청 목록(`eventDate`=캘린더 점선 날짜, `freeCancelUntil`=행사 전날 끝).
-- 남은 일: 내 정보 캘린더 점선 연결(`/me`, 목록 API 사용) · 전날 저녁 알림 예약(알림 기능 미구현) · 미리보기 → 이동 비용 링크.
+- 내 정보 캘린더(`/me`)가 `GET /api/applications`의 `applied` 항목을 점선(‘신청함’)으로 표시하고, 신청한 행사가 있는 마지막 달까지 다음 달로 넘겨 볼 수 있다. 미리보기 → 이동 비용 링크 있음.
+- 남은 일: 전날 저녁 알림 예약(알림 기능 미구현, MVP 범위 밖).
 
 ## 테스트
 - 단위: 요금 계산 (버스·지하철·환승·기후동행카드)

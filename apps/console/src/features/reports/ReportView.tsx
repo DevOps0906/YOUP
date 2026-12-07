@@ -2,7 +2,7 @@
 
 import type { AdminReportResponse, ReportMeasure } from '@youp/core/contracts/rewards';
 import { Button, Card, DataTable, ErrorState, KpiTile, Notice, Segmented, Skeleton, Spinner, formatNumber } from '@youp/ui';
-import { Printer } from 'lucide-react';
+import { Printer, Send } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { errorMessage, useApi } from '@/lib/api';
@@ -63,15 +63,68 @@ export function ReportView() {
   const months = [0, -1, -2].map(seoulMonth);
   const [month, setMonth] = useState(months[0] ?? '');
   const { data, error, loading, reload } = useApi(`report-${month}`, () => rewardsApi.admin.report(month));
+  const [confirming, setConfirming] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<unknown>(null);
+
+  const changeMonth = (next: string) => {
+    setMonth(next);
+    setConfirming(false);
+    setSubmitError(null);
+  };
+
+  /** 명세 12 수용 기준 2: L2 승인 기록을 남긴 뒤 인쇄(PDF) 창을 연다 */
+  const submit = async () => {
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await rewardsApi.admin.submitReport(month);
+      setConfirming(false);
+      reload();
+      window.print();
+    } catch (e) {
+      setSubmitError(e);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const controls = (
     <div className="flex flex-wrap items-center gap-2 print:hidden">
-      <Segmented label="리포트 달" value={month} onChange={setMonth} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} />
-      <Button size="console" variant="navy" icon={<Printer size={18} aria-hidden="true" />} disabled={!data || loading} onClick={() => window.print()}>
+      <Segmented label="리포트 달" value={month} onChange={changeMonth} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} />
+      <Button size="console" variant="outline" icon={<Printer size={18} aria-hidden="true" />} disabled={!data || loading} onClick={() => window.print()}>
         인쇄 · PDF로 저장
+      </Button>
+      <Button
+        size="console"
+        variant="navy"
+        icon={<Send size={18} aria-hidden="true" />}
+        disabled={!data || loading || confirming}
+        onClick={() => setConfirming(true)}
+      >
+        승인하고 기관에 제출
       </Button>
     </div>
   );
+
+  const submitPanel = confirming ? (
+    <div role="group" aria-label="제출 확인" className="mb-3.5 rounded-notice border border-line bg-surface px-4 py-3 print:hidden">
+      <p className="text-label font-bold">{monthLabel(month)} 리포트를 승인하고 기관에 제출할까요? L2 승인으로 감사 로그에 남고, PDF 저장 창이 열려요.</p>
+      {submitError ? (
+        <p role="alert" className="mt-1 text-caption text-danger">
+          {errorMessage(submitError)}
+        </p>
+      ) : null}
+      <div className="mt-3 flex gap-2">
+        <Button size="console" variant="primary" disabled={submitting} onClick={() => void submit()}>
+          {submitting ? '처리 중…' : '승인하고 제출'}
+        </Button>
+        <Button size="console" variant="outline" disabled={submitting} onClick={() => setConfirming(false)}>
+          취소
+        </Button>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <div className="yp-report">
@@ -81,6 +134,12 @@ export function ReportView() {
         description={data ? `${data.orgName} · ${monthLabel(data.month)} · ${formatDateTime(data.generatedAt)} 기준` : '측정 ①②③ · 참여 흐름 · 단계별 참여'}
         right={controls}
       />
+      {submitPanel}
+      {data?.submittedAt ? (
+        <p role="status" className="mb-3.5 text-label font-bold text-primary">
+          {formatDateTime(data.submittedAt)}에 승인하고 기관에 제출했어요.
+        </p>
+      ) : null}
 
       {!data ? (
         error ? (
@@ -147,7 +206,7 @@ export function ReportView() {
             <h2 id="draft-title" className="text-section font-extrabold">
               요약 초안
             </h2>
-            <p className="mb-3 text-label text-sub">위 숫자로 만든 사실 문장이에요(AI가 쓴 문장 아님). 기관 제출은 승인함에서 L2 승인 뒤에 해요.</p>
+            <p className="mb-3 text-label text-sub">위 숫자로 만든 사실 문장이에요(AI가 쓴 문장 아님). 기관 제출은 ‘승인하고 기관에 제출’(L2 승인)로 해요.</p>
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-body text-ink tablet:text-body-lg">
               {data.draft.map((line) => (
                 <li key={line}>{line}</li>

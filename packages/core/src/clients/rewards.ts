@@ -13,6 +13,9 @@ export const createRewardsApi = ({ request, download, q }: Requester) => ({
   admin: {
     points: () => request(r.AdminPointsResponse, 'GET', '/api/admin/points'),
     report: (month?: string) => request(r.AdminReportResponse, 'GET', `/api/admin/reports${q({ month })}`),
+    /** ‘승인하고 기관에 제출’ — L2 승인 기록 */
+    submitReport: (month: string) =>
+      request(r.SubmitReportResponse, 'POST', '/api/admin/reports/submit', { month } satisfies r.SubmitReportRequest),
     audit: (query: r.AuditQueryInput = {}) =>
       request(r.AdminAuditResponse, 'GET', `/api/admin/audit${q({ page: query.page, actor: query.actor, level: query.level, q: query.q || undefined })}`),
     /** CSV(UTF-8 BOM) 파일 */

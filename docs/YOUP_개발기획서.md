@@ -491,6 +491,7 @@ erDiagram
 | `POST /api/admin/proposals/:id` | 승인 · 반려 | `decide_proposal` | [11](specs/11-console-approvals.md) |
 | `POST /api/admin/holds/:id` | 보류 적립 · 유지 | `decide_hold` | [11](specs/11-console-approvals.md) |
 | `GET /api/admin/reports?month=` | 월간 리포트 (PDF는 콘솔 화면의 ‘인쇄 · PDF로 저장’) | 집계 뷰 | [12](specs/12-reports-audit.md) |
+| `POST /api/admin/reports/submit` | ‘승인하고 기관에 제출’ — L2 승인 기록 | `submit_report` | [12](specs/12-reports-audit.md) |
 | `GET /api/admin/audit` · `GET /api/admin/audit/export` | 감사 로그 (50행 페이지) · CSV 내보내기 | `audit_log` | [12](specs/12-reports-audit.md) |
 
 **구현하며 추가·바뀐 경로 (2026-12-07)**

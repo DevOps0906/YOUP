@@ -82,3 +82,38 @@ test('성과 리포트를 열고 ‘인쇄 · PDF로 저장’ → 인쇄 화면
   expect(body).not.toMatch(/01[016789]-?\d{3,4}-?\d{4}/);
   await ctx.close();
 });
+
+test('‘승인하고 기관에 제출’ → L2 승인 기록이 감사 로그에 남고 PDF 인쇄 창이 열린다 (명세 12 수용 기준 2)', async ({ browser, request }) => {
+  const operator = await loginOperator(request, 'manager');
+  const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
+
+  const ctx = await browser.newContext();
+  await useSession(ctx, 'console', operator);
+  await ctx.addInitScript(() => {
+    (window as unknown as { __printCalls: number }).__printCalls = 0;
+    window.print = () => {
+      (window as unknown as { __printCalls: number }).__printCalls += 1;
+    };
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${URLS.console}/reports/`);
+  await expect(page.getByRole('heading', { name: '요약 초안' })).toBeVisible();
+
+  await page.getByRole('button', { name: '승인하고 기관에 제출' }).click();
+  const confirm = page.getByRole('group', { name: '제출 확인' });
+  await expect(confirm).toContainText('L2 승인');
+  await confirm.getByRole('button', { name: '승인하고 제출' }).click();
+
+  await expect(page.getByRole('status').filter({ hasText: '승인하고 기관에 제출했어요' })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls)).toBe(1);
+
+  const after = await getJson<{ submittedAt: string | null }>(request, `/api/admin/reports?month=${month}`, operator.accessToken);
+  expect(after.submittedAt).not.toBeNull();
+  const audit = await getJson<{ items: { action: string; level: string; targetId?: string | null }[] }>(
+    request,
+    '/api/admin/audit?q=report.submit',
+    operator.accessToken,
+  );
+  expect(audit.items.some((r) => r.action === 'report.submit' && r.level === 'L2')).toBe(true);
+  await ctx.close();
+});

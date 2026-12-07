@@ -144,8 +144,16 @@ export const AdminReportResponse = z.object({
   /** 그 달 포인트 (적립·쿠폰 사용, 5명 미만 null) */
   points: z.object({ earned: KCount, redeemed: KCount }),
   draft: z.array(z.string()),
+  /** 이 달 리포트를 ‘승인하고 기관에 제출’한 마지막 시각(L2 감사 기록). 아직이면 null */
+  submittedAt: IsoDateTime.nullable(),
 });
 export type AdminReportResponse = z.infer<typeof AdminReportResponse>;
+
+/** POST /api/admin/reports/submit — 운영자 L2 승인 기록(감사 로그)을 남긴다. PDF는 화면 인쇄로 만든다. */
+export const SubmitReportRequest = z.object({ month: Month });
+export type SubmitReportRequest = z.infer<typeof SubmitReportRequest>;
+export const SubmitReportResponse = z.object({ month: Month, submittedAt: IsoDateTime });
+export type SubmitReportResponse = z.infer<typeof SubmitReportResponse>;
 
 // ---------------------------------------------------------------------------
 // 콘솔: 감사 로그

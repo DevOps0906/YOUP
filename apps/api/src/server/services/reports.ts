@@ -6,6 +6,7 @@ import {
   type AuditLevelFilter,
   type AuditRow,
   type ReportMeasure,
+  type SubmitReportResponse,
 } from '@youp/core/contracts/rewards';
 import type { Operator } from '../auth';
 import { iso, type Db } from '../db';
@@ -162,6 +163,11 @@ export async function getReport(db: Db, op: Operator, monthParam: string | undef
   });
 
   const points = await monthPointTotals(db, op.orgId, start);
+  const submitted = await db.query<{ at: Date | null }>(
+    `select max(at) as at from audit_log
+      where org_id = $1 and action = 'report.submit' and target_type = 'report' and target_id = $2 and result = 'approved'`,
+    [op.orgId, month],
+  );
   const firstMeasure = measure(within, signups, '그 달 가입자 중 가입 30일 안에 QR 인증으로 첫 참여한 비율', '그 달 가입자나 첫 참여자가 5명 미만이라 숨겼어요.');
   const nextMeasure = measure(
     moved,
@@ -200,7 +206,14 @@ export async function getReport(db: Db, op: Operator, monthParam: string | undef
       stages,
       points,
     }),
+    submittedAt: iso(submitted.rows[0]?.at ?? null),
   };
+}
+
+/** ‘승인하고 기관에 제출’ — 권한·월 검증과 L2 감사 기록은 DB 함수 submit_report가 한다 */
+export async function submitReport(db: Db, op: Operator, month: string): Promise<SubmitReportResponse> {
+  const { rows } = await db.query<{ at: Date }>(`select submit_report($1, $2::date) as at`, [op.orgId, `${month}-01`]);
+  return { month, submittedAt: iso(rows[0]?.at ?? new Date()) };
 }
 
 // ---------------------------------------------------------------------------
