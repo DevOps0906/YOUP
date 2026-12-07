@@ -1,17 +1,14 @@
-# NOW — 재진입 스냅샷 (30줄 이내, 매 작업 끝에 덮어쓴다)
+# NOW — 마지막 상태판 (30줄 이내, 매 작업 끝에 덮어쓰기)
 
-- 갱신: 2026-12-07 09:55
-- 현재 작업: task-000 저장소 운영 골격 — AI 코딩 팀 · Docker 실행 구성 — 상태: 완료
-- 마지막으로 한 일: `.claude/`에 팀원 12·명령 11·스킬 8·도구(bin) 포함, 규칙 4개를 YOUP 경로로 정합, `infra/`에 YOUP 전용 compose(8서비스 + migrate)·Caddyfile·Dockerfile·키 생성 스크립트, 결정 0007
-- 다음 한 걸음: task-001 모노레포 골격(pnpm · turbo · apps · packages) → task-002 Docker 실제 기동
-- 열린 결정(사용자 확인 필요): 레포 Private 전환 · PR #2 병합
-- 주의(이번 작업에서 알게 된 함정):
-  - Supabase 공식 Postgres 이미지는 15·17만 있음 → 17 사용(결정 0007)
-  - 앱 읽기(@youp/supabase)에는 PostgREST(rest)가 필요 — 기획서 6장 그림에 추가함
-  - 이미지 빌드 전제(standalone·export·dist/index.js·lockfile)는 `infra/README.md` 표
-  - 이 작업 환경에는 Docker 데몬이 없어 `compose config`까지만 검증
-- SDLC 단계: 05 기술설계
-- 담당 모델/역할: 팀장 · Opus 5.5
-- 수정 파일: AGENTS.md, CLAUDE.md, README.md, .claude/**, infra/**, docs/YOUP_개발기획서.md, docs/decisions/0007, docs/diagrams/06·순서도.html, tasks/**
-- 테스트 상태: compose config 통과 · migrate.sh(적용·재실행·실패 되돌림) 통과 · generate-keys JWT 서명 통과 · 컨테이너 기동 미실행
-- 남은 작업: tasks/README.md 작업 표 채우기(기획서 14장 일정 기준)
+- 갱신: 2026-12-07
+- 현재 작업: MVP 최소 완성(모든 데이터 연결은 mock: `DB_MODE=memory` · `AUTH_MOCK=1` · 키 없을 때 mock LLM/STT) — 상태: 완료, main 머지
+- 마지막으로 한 일: 명세 06 내 정보 캘린더 신청 점선(+다음 달 이동) · 명세 12 ‘승인하고 기관에 제출’(0005 `submit_report` → L2 감사 기록 + 인쇄/PDF, `POST /api/admin/reports/submit`, 리포트 `submittedAt`)
+- 지금까지 단계: 기획(PR #1) → W0 → M0~M1 MVP 뼈대 → 음성 V0·메모리 DB 시연 → 웨이브 C → 실시간 현황 → 웹 E2E → Must 수용 기준 마무리
+- 다음 할 일(MVP 밖): 06 전날 알림 · 상한 도달 시 설문 시나리오 테스트 · task-009 실제 소셜 로그인 · 실제 Supabase/DB 연결
+- 막힌 것: 없음 (Docker 복구됨 — `db-test.sh`는 Git Bash에서 `MSYS_NO_PATHCONV=1` 필요)
+- 열린 질문(사용자 확인 필요): ADR 0008 임시 규칙 4건 기관 확정, 보류 '유지' 문구, CODEOWNERS 실제 계정, 실제 STT 선택(task-015), 0P 행사 상한 안내(`capped`)
+- 작업 방식(사용자 지시 2026-12-07): MVP 최소 범위만, 데이터는 mock, 리뷰 단계 생략(테스트만 확인)
+- SDLC 단계: 06 개발 (MVP Must 화면·수용 기준 mock 기준 충족)
+- 테스트 상태: typecheck 8/8 · 단위 4/4 · DB(Docker `db-test` + PGlite) 통과 · E2E 16/16 통과
+- 참고: E2E는 동시에 두 번 돌리면 `test-results` 충돌(ENOENT)
+- 남은 작업: tasks/README.md 대기·진행 항목(002·004·009·015·016) + 발견한 문제 표

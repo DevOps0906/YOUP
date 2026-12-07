@@ -7,7 +7,7 @@
 | --- | --- |
 | 이 기획서 | `docs/YOUP_개발기획서.md` |
 | UI 디자인 명세 (시안 기준) | [`docs/design/UI_디자인_명세.md`](design/UI_디자인_명세.md) |
-| 기능 명세 12개 | `docs/specs/01~12-*.md` (5장) |
+| 기능 명세 13개 | `docs/specs/01~13-*.md` (5장) |
 | 결정 기록 7개 | `docs/decisions/0001~0007-*.md` |
 | 다이어그램 원본 9개 | `docs/diagrams/*.mmd` · [순서도 페이지](https://claude.ai/artifact/RcqEhK7qN7GHaXsqcW3KvK) |
 | DB | `packages/db/supabase/migrations/0001_init.sql` · `seed.sql` · `tests/` |
@@ -40,7 +40,6 @@
 | 정적 빌드 | 앱·콘솔은 `output: 'export'`, 동적 값은 쿼리 경로 | [0003](decisions/0003-static-export-query-routes.md) |
 | 포인트는 DB 함수로만 | 적립·인증·쿠폰은 service_role DB 함수, 읽기는 RLS 직접 | [0004](decisions/0004-points-in-db-functions.md) |
 | UI는 시안 기준 | 토큰·컴포넌트·화면 구성은 시안 값 그대로 | [0006](decisions/0006-ui-follows-design.md) |
-| 실행 구성 | Supabase 공식 이미지 + Caddy 입구 하나, `infra/docker-compose.yml` | [0007](decisions/0007-docker-compose.md) |
 
 ### 2-1. 기술 기준 (2026-12-07 확인)
 
@@ -52,8 +51,8 @@
 | 스타일 · 컴포넌트 | Tailwind CSS · shadcn/ui · lucide-react | 시안 토큰을 preset으로 |
 | 앱 감싸기 | Capacitor 8 | v7 지원 종료(12월 8일). iOS는 Swift Package Manager (CocoaPods 중앙 저장소 읽기 전용) |
 | 데스크톱 감싸기 | Tauri 2.12 | 9주 차부터, 자동 업데이트·서명 |
-| DB · 인증 · 실시간 | self-hosted Supabase (Postgres 17 + pgvector, Auth, PostgREST, Realtime) | 공식 이미지는 15·17만 → [0007](decisions/0007-docker-compose.md) |
-| 서버 실행 | Docker Compose 8서비스(caddy 포함) + 일회성 migrate | `infra/README.md` · [0007](decisions/0007-docker-compose.md) |
+| DB · 인증 · 실시간 | self-hosted Supabase (Postgres 16 + pgvector, Auth, Realtime) | |
+| 서버 실행 | Docker Compose 7컨테이너 + Caddy | |
 | AI | Claude API · OpenAI API (임베딩 1536차원) · LangChain은 필요할 때만 | 구조화 출력 + 코드 검증 |
 | 테스트 | Vitest · Playwright · Maestro · pgTAP | |
 | 감시 | Sentry · Turborepo/컨테이너 로그 | |
@@ -114,7 +113,7 @@ youp/
 │  ├─ YOUP_개발기획서.md         # 이 문서
 │  ├─ design/UI_디자인_명세.md
 │  ├─ specs/01~12-*.md
-│  ├─ decisions/0001~0007-*.md
+│  ├─ decisions/0001~0006-*.md
 │  └─ diagrams/*.mmd
 ├─ e2e/{web,mobile}/             # Playwright · Maestro
 ├─ .github/                      # workflows · CODEOWNERS · PR 템플릿
@@ -271,6 +270,7 @@ flowchart LR
 | 10 | [포인트 · 쿠폰](specs/10-points-coupons.md) | 포인트 · 원장 내역 · 쿠폰 교환 · 쿠폰 패스 · 콘솔 포인트·예산 | 7~8주 |
 | 11 | [기관 콘솔 · 현황 · 승인함 · 행사 · 단계](specs/11-console-approvals.md) | 콘솔 현황 · 콘솔 승인함 · 콘솔 모바일 승인함 · 콘솔 행사·미션 · 콘솔 단계·사다리 설정 | 2주(웹 골격) · 3~6주 |
 | 12 | [포인트·예산 · 설문 집계 · AI 에이전트 · 리포트 · 감사 로그](specs/12-reports-audit.md) | 콘솔 포인트·예산 · 콘솔 설문 응답 집계 · 콘솔 AI 에이전트 · 콘솔 성과 리포트 · 콘솔 감사 로그 | 7~8주 |
+| 13 | [AI 음성 지원 · 음성으로 듣기 · 음성 소감 · 음성 길잡이](specs/13-voice.md) | 오늘의 할 일 · 현장 미리보기 · 어땠나요? · 내 정보(음성 설정) | V0 3~4주 · V1 7~8주 · V2 M2 이후 |
 
 명세마다 목표 · 시안 링크 · 작업 위치 · 수용 기준 · API · DB · 예외 · 테스트 · 완료 기준이 들어 있습니다. **명세 1개 = PR 1개(또는 2~3개로 쪼갬)** 단위로 일합니다.
 
@@ -294,7 +294,6 @@ flowchart LR
     CA["caddy<br/>HTTPS 프록시"]:::svc
     API["api<br/>Next.js 서버"]:::svc
     AU["auth<br/>소셜 로그인 (Supabase Auth)"]:::svc
-    RS["rest<br/>읽기 (PostgREST · RLS)"]:::svc
     RT["realtime<br/>구독"]:::svc
     DB[("db<br/>Postgres + pgvector")]:::svc
     AI["ai-worker<br/>추천·수집·리포트"]:::svc
@@ -313,12 +312,10 @@ flowchart LR
   QR --> CA
   CA --> API
   CA --> AU
-  CA --> RS
   CA --> RT
   CA --> DW
   API --> DB
   AU --> DB
-  RS --> DB
   RT --> DB
   AI --> DB
   AI --> P1
@@ -336,7 +333,7 @@ flowchart LR
 | 포인트·인증이 걸린 쓰기 | 앱 → `apps/api` → DB 함수 (service_role) | QR 인증, 출석, 쿠폰, 피드백, 설문 완료 |
 | 운영자 읽기 | 콘솔 → 집계 뷰 (5명 미만 숨김) | 현황, 설문 집계, 리포트 |
 | 운영자 결정 | 콘솔 → api → `decide_*()` | 승인함, 보류 |
-| 실시간 | realtime → 콘솔 | `org_live_counters`, `agent_proposals` |
+| 실시간 | realtime → 콘솔 (Supabase 전에는 api SSE, [ADR 0009](decisions/0009-console-live-sse-then-realtime.md)) | `org_live_counters`, `agent_proposals` |
 
 ```mermaid
 sequenceDiagram
@@ -493,10 +490,27 @@ erDiagram
 | `DELETE /api/account` | 탈퇴 | `profiles.deleted_at` | [01](specs/01-auth.md) |
 | `POST /api/admin/proposals/:id` | 승인 · 반려 | `decide_proposal` | [11](specs/11-console-approvals.md) |
 | `POST /api/admin/holds/:id` | 보류 적립 · 유지 | `decide_hold` | [11](specs/11-console-approvals.md) |
-| `GET /api/admin/report.pdf` | 월간 리포트 PDF | 집계 뷰 | [12](specs/12-reports-audit.md) |
-| `GET /api/admin/audit.csv` | 감사 로그 내보내기 | `audit_log` | [12](specs/12-reports-audit.md) |
+| `GET /api/admin/reports?month=` | 월간 리포트 (PDF는 콘솔 화면의 ‘인쇄 · PDF로 저장’) | 집계 뷰 | [12](specs/12-reports-audit.md) |
+| `POST /api/admin/reports/submit` | ‘승인하고 기관에 제출’ — L2 승인 기록 | `submit_report` | [12](specs/12-reports-audit.md) |
+| `GET /api/admin/audit` · `GET /api/admin/audit/export` | 감사 로그 (50행 페이지) · CSV 내보내기 | `audit_log` | [12](specs/12-reports-audit.md) |
 
-요청·응답 규칙은 `packages/core/src/contracts`의 zod 스키마 하나로 앱·콘솔·api가 함께 씁니다.
+**구현하며 추가·바뀐 경로 (2026-12-07)**
+
+| 경로 | 하는 일 | 명세 |
+| --- | --- | --- |
+| `GET /api/auth/config` · `POST /api/auth/mock/{login,operator}` | 테스트용 mock 로그인 (`AUTH_MOCK=1`, 운영 금지) — 실계정 연결 시 교체 | [01](specs/01-auth.md) |
+| `GET /api/me` · `GET /api/me/points` · `GET /api/me/attendance?month=` · `GET /api/events` | MVP 동안 앱 읽기도 api 경유 (Supabase 도입 후 RLS 직접 읽기로) | 02·07·08·10 |
+| `GET·PATCH /api/profile` | 관심·오늘의 방식 (Supabase 직접 갱신 대신) | [02](specs/02-home.md) |
+| `GET /api/survey/:code` · `GET /api/applications` · `GET /api/diary` | 설문 문항·내 답 · 내 신청 · 다이어리 | 03·06·09 |
+| `POST /api/recommend/dismiss` | ‘맞지 않아요’ → `activity_log(dismiss)` | [04](specs/04-recommend.md) |
+| `POST /api/checkin/code` · `GET /api/checkin/sites?eventId=` | 현장 6자리 코드 인증 (ADR 0008) · 코드 인증용 스팟 목록 | [07](specs/07-checkin.md) |
+| `GET /api/points/holds/:id` | 적립 확인 중 상세 | [07](specs/07-checkin.md) |
+| `GET /api/coupons/mine` | 내 쿠폰 | [10](specs/10-points-coupons.md) |
+| `GET /api/admin/{overview,holds,proposals,surveys,ladder,events,agents,points}` · `PATCH /api/admin/events/:id/preview` | 콘솔 화면 데이터 (집계·익명) · 미리보기 수정 | 11·12 |
+| `GET /api/admin/live` | 콘솔 현황 실시간 (SSE, 기관 단위 변경 알림 · 개인 정보 없음) — Supabase 도입 후 Realtime으로 ([ADR 0009](decisions/0009-console-live-sse-then-realtime.md)) | [11](specs/11-console-approvals.md) |
+| `POST /api/voice/transcribe` | 음성 소감 받아쓰기 (multipart `audio`·`consent=1`, 음성 미보관) | [13](specs/13-voice.md) |
+
+요청·응답 규칙은 `packages/core/src/contracts`의 zod 스키마로 앱·콘솔·api가 함께 씁니다. 기능별 계약·클라이언트는 `contracts/<기능>.ts` · `clients/<기능>.ts`.
 
 ---
 
@@ -557,6 +571,16 @@ flowchart TD
 - 프롬프트와 출력 스키마는 `src/prompts`에 버전으로 관리하고, 바꿀 때마다 `src/eval` 골든 셋 30건을 통과해야 합니다.
 - LLM 월 비용 상한을 넘으면 상위 모델 호출을 멈추고 규칙 기반으로 대체합니다.
 
+### 9-1. AI 음성 지원 (명세 13 · 결정 0007)
+
+근거: [AI_Voice](https://github.com/DevOps0906/AI_Voice) 음성 AI 과정. 소리는 화면을 대신하지 않고 함께 씁니다.
+
+| 단계 | 하는 일 | 구조 | 지키는 선 |
+| --- | --- | --- | --- |
+| V0 음성으로 듣기 | 오늘의 할 일 · 미리보기 · 어땠나요?를 읽어 줌 | 브라우저 TTS + `toSpeechText`(화면 값 → 읽는 말) | 서버·녹음 없음, 자동 재생 없음 |
+| V1 음성 소감 | 소감을 말로 → 받아쓴 글 확인 후 저장 | 앱 녹음 → api `/voice/transcribe` → STT | 음성 즉시 폐기, 글은 가린 뒤 저장 |
+| V2 음성 길잡이 | “오늘 뭐 하지?” 대화로 추천 | Cascade: STT → 상태 머신 + LLM(읽기 도구) → TTS | 말 끝 → 첫 소리 p50 ≤ 1.0초, 위기의 말은 규칙이 받고 상담 연결, 쓰기 도구 금지 |
+
 ---
 
 ## 10. 설문 · 포인트
@@ -605,6 +629,7 @@ flowchart TD
 - 포인트·인증 함수는 service_role만. 앱·콘솔 빌드에 service_role 키가 들어가면 CI에서 실패(비밀값 검사).
 - 감사 로그: 사람·AI·시스템 모든 실행, 수정·삭제 불가, 1년 보관.
 - 비밀값은 환경별 `.env`와 GitHub Secrets에만. 레포에는 `.env.example`만.
+- 음성: 원본은 처리 후 즉시 폐기(저장 0일), 받아쓴 글은 가린 뒤 저장, 녹음 전 고지·동의, 음성 인젝션은 입력 가드레일 + 도구 허가로 막음 (명세 13).
 
 ---
 

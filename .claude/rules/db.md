@@ -2,13 +2,11 @@
 paths:
   - "packages/db/**"
 ---
-# DB 영역 규칙 (packages/db 작업 때만 로드)
-- 먼저 `.claude/skills/stack-supabase/SKILL.md`를 읽는다.
-- 마이그레이션 파일명: `NNNN_<설명>.sql`(4자리 순번, 예 `0002_kiosk_devices.sql`). 적용된 파일은 수정하지 않고 새 번호로 추가한다.
-- 새 테이블 = RLS 활성 + 정책 + 정책 컬럼 인덱스 + 코멘트 한 줄. 금액은 정수(원).
-- 포인트·인증·쿠폰 로직은 security definer 함수로만, 실행 권한은 service_role만.
-- 기관용 뷰는 5명 미만 그룹을 숨긴다(k-익명). `audit_log`는 추가만.
-- 스키마를 바꾼 작업은 검증·타입·ERD를 함께 갱신한다.
-  - 검증: `pnpm db:reset` → `packages/db/tests/test_smoke.sql`
-  - 타입: `packages/db/src/types.gen.ts` (자동 생성, 손으로 고치지 않음)
-  - ERD: `.claude/nomad/bin/sql2erd packages/db/supabase/migrations -o docs/diagrams/erd.mmd --match <영역>`
+# DB 영역 규칙 (packages/db 작업 전에 로드)
+- NOMAD 전역 설치 시 `~/.claude/skills/stack-supabase/SKILL.md`를 먼저 읽는다.
+- 마이그레이션: `packages/db/supabase/migrations/NNNN_설명.sql`(예: `0002_console_views.sql`). 적용된 파일 수정 금지.
+- 새 테이블 = RLS 활성 + 정책 + 정책 컬럼 인덱스 + 코멘트 한 줄. 운영자 노출은 `k_anon` 집계 뷰로만.
+- 포인트·인증 함수는 `security definer` + service_role에만 execute. `points_ledger`는 멱등 키.
+- 변경마다 `packages/db/tests/`에 SQL 테스트를 추가하고 `infra/docker/scripts/db-test.ps1`로 빈 DB 적용 + 테스트를 통과시킨다.
+- 스키마가 바뀌면 `src/types.gen.ts` 재생성, 기획서 7장 ERD·`docs/diagrams/07_*.mmd` 갱신.
+- 위험도는 항상 **높음**(착수 전 계획 검토 + security/contract 리뷰).

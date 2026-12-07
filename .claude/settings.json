@@ -13,6 +13,8 @@
       "Read(./**/node_modules/**)",
       "Read(./**/.next/**)",
       "Read(./**/dist/**)",
+      "Read(./**/out/**)",
+      "Read(./**/.turbo/**)",
       "Read(./**/build/**)",
       "Read(./**/.dart_tool/**)",
       "Read(./**/coverage/**)",

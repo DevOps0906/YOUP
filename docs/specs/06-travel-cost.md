@@ -34,6 +34,16 @@
 - 이동 비용 · 2단계 활동: 금액은 코드 계산값만 표시. 기후동행카드 보유 시 교통비 0원
 - 신청 완료: 취소 시 확인 시트 한 번
 
+## 구현 메모
+- 계약: `@youp/core/contracts/journey` · 클라이언트 `@youp/core/clients/journey`(`createJourneyApi`). 서버 `apps/api/src/server/services/journey.ts`.
+- `GET /api/travel-cost/:eventId`: 내 동네(`profiles.neighborhood_id`) × 장소 `travel_estimates` + `fare_table` 편도 기본요금. 없으면 `travel=null` + `unavailableReason`(`online`·`no_neighborhood`·`no_estimate`). 도보·온라인 0원, 기후동행카드 보유 시 버스·지하철·환승 0원(`roundTripFare`). 값은 캐시라 화면에 ‘예상’ 표시.
+- 교통비 보전: 계산식 미결정 → 2단계 이상이면 `subsidyNotice=true`, 화면은 “교통비 보전은 기관 확정 후 안내” 문구만. 적립 로직 없음.
+- `POST /api/applications` `{eventId}` → 201. 신청 중·참여면 `ALREADY_APPLIED`, 취소했던 건 다시 `applied`. 지난 행사 `EVENT_NOT_OPEN`. `activity_log(apply)` 기록.
+- `PATCH /api/applications/:eventId` `{status:'cancelled'}` → 신청 중이 아니면 `NOT_APPLIED`. 불이익 없음. 공용 preflight가 GET·POST만 알려 이 경로의 OPTIONS가 PATCH를 더한다.
+- `GET /api/applications`: 내 신청 목록(`eventDate`=캘린더 점선 날짜, `freeCancelUntil`=행사 전날 끝).
+- 내 정보 캘린더(`/me`)가 `GET /api/applications`의 `applied` 항목을 점선(‘신청함’)으로 표시하고, 신청한 행사가 있는 마지막 달까지 다음 달로 넘겨 볼 수 있다. 미리보기 → 이동 비용 링크 있음.
+- 남은 일: 전날 저녁 알림 예약(알림 기능 미구현, MVP 범위 밖).
+
 ## 테스트
 - 단위: 요금 계산 (버스·지하철·환승·기후동행카드)
 - E2E: 신청 → 캘린더 점선

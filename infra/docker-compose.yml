@@ -1,5 +1,5 @@
 # YOUP 실행 구성 — Compose Specification (version 키 없음)
-# 기준: docs/YOUP_개발기획서.md 6장 · docs/decisions/0007-docker-compose.md
+# 기준: docs/YOUP_개발기획서.md 6장 · docs/decisions/0010-docker-compose.md
 # 이미지 태그 확인일: 2026-12-07 (Supabase 공식 self-hosting compose 커밋 9140cc7 기준)
 #
 # 실행 (infra/ 에서):

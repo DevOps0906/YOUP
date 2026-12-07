@@ -43,3 +43,10 @@
 - [ ] 터치 44px · 대비 4.5:1 · 키보드 포커스 확인
 - [ ] 포인트·인증이 걸리면 DB 함수 경유, 감사 로그 대상이면 기록 확인
 - [ ] 이 명세와 기획서가 바뀐 내용으로 갱신됨
+
+## 구현 메모
+- 관심·오늘의 방식은 Supabase 직접 갱신 대신 `GET`·`PATCH /api/profile`(api 경유, 본인 행만)로 저장한다. 관심 값은 영어 코드 8개(`exhibition`·`performance`·`book`·`walk`·`music`·`movie`·`craft`·`photo`, 화면 이름은 `interestLabels`). 칩은 누르는 즉시 바뀌고 실패하면 마지막 저장값으로 되돌린다.
+- MBTI 배너 숨김 기준: `GET /api/profile`의 `surveys.mbti`(완료 기록 또는 `mbti_results` 있음). 참여 후 상태에는 배너·선택 영역을 그리지 않는다.
+- 아직 하지 않은 생활 설문·이번 달 상태 체크는 첫 화면(참여 전)에 링크 카드로 보인다.
+- 오늘의 방식 4개 문구는 시안 확인 전 자리 문구(`features/home/homeOptions.ts`).
+- 수용 기준 2: `services/recommend.ts`가 `profiles.today_mode`를 후보·저장된 추천 모두의 단계 상한으로 쓴다(통합 단계에서 연결). 후보가 없으면 0단계 온라인 1개.

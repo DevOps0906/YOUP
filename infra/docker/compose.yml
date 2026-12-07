@@ -1,7 +1,8 @@
-# nomad-docker-module 0.1.0 — Compose Specification (version 키 없음)
-# 이미지 태그 확인일: 2026-10-28. 설치 후 digest 고정(@sha256) 절차는 SECURITY.md "이미지 고정" 참고.
-# 시작: supabase start → docker compose --profile core --profile security up -d
-# 프로파일: core(api·worker) · security(clamd·clamav-update) · ai-cpu · ai-gpu · fetch(모델 받기, 일회성)
+# YOUP 컨테이너 — nomad-docker-module 0.1.0 (b37a64c) 개조. Compose Specification (version 키 없음)
+# 이미지 태그 확인일: 2026-12-07. 운영 전 digest 고정(@sha256) 절차는 SECURITY.md "이미지 고정".
+# 시작: (Supabase) → docker compose --profile core up -d   ·   DB만: docker compose --profile db up -d
+# 프로파일: db(개발·테스트용 Postgres 16 + pgvector) · core(api · ai-worker)
+# 원본의 security(ClamAV) · ai-cpu · ai-gpu · fetch(STT·OCR·TEI) 프로파일은 YOUP 범위 밖이라 뺐다(README "원본과 다른 점").
 
 x-hardened: &hardened          # 자체 빌드 이미지(비루트 uid 10001)용 기본값
   restart: unless-stopped
@@ -14,30 +15,52 @@ x-official: &official          # 공식 이미지용: user 덮어쓰기·cap_dro
   restart: unless-stopped
   security_opt: ["no-new-privileges:true"]
 
-x-offline: &offline            # AI·clamd 실행 컨테이너는 오프라인
-  HF_HUB_OFFLINE: "1"
-  TRANSFORMERS_OFFLINE: "1"
-
 services:
+  # ---------- db (개발·CI 전용. 운영은 self-hosted Supabase의 db) ----------
+  db:
+    <<: *official
+    profiles: [db]
+    image: pgvector/pgvector:0.8.3-pg16-bookworm       # 확인일 2026-12-07
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 지정 (.env)}
+      POSTGRES_DB: youp
+      TZ: Asia/Seoul
+    ports: ["127.0.0.1:${DB_PORT:-54329}:5432"]          # 로컬 바인딩만
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ../../packages/db:/youp-db:ro                    # 마이그레이션·시드·SQL 테스트 (scripts/db-test.*)
+    networks: [youp-core]
+    deploy: {resources: {limits: {memory: 1G, cpus: "1.0"}}}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d youp"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
   # ---------- core ----------
   api:
     <<: *hardened
     profiles: [core]
     build:
-      context: ${API_CONTEXT:-../../apps/api}          # 프로젝트 apps/api (requirements.txt 필요)
-      dockerfile: ../../infra/docker/services/api/Dockerfile
-    image: nomad/api:0.1.0
-    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]         # 외부 포트는 이것 하나, 기본 로컬 바인딩
+      context: ${REPO_CONTEXT:-../..}                    # 모노레포 루트 (pnpm workspace)
+      dockerfile: infra/docker/services/api/Dockerfile
+    image: youp/api:0.1.0
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]         # 외부 포트는 이것 하나, 앞단 Caddy(TLS)가 프록시
     environment:
       SUPABASE_URL: ${SUPABASE_URL:-http://host.docker.internal:54321}
-      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}         # api는 anon 키 + 사용자 JWT만 (service_role 없음)
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}   # ADR 0004: 포인트·인증 DB 함수 호출용 (원본과 다름)
+      QR_SECRET_KEY: ${QR_SECRET_KEY:-}                 # 스팟별 QR 비밀값 파생용, api에만
+      TRANSIT_API_KEY: ${TRANSIT_API_KEY:-}             # 대중교통 경로 API (명세 06)
       WORKER_URL: http://worker:8001
-      WORKER_INTERNAL_TOKEN: ${WORKER_INTERNAL_TOKEN:-}   # worker 내부 HTTP 호출용 (api·worker만 보유)
+      WORKER_INTERNAL_TOKEN: ${WORKER_INTERNAL_TOKEN:-}
     extra_hosts: ["host.docker.internal:host-gateway"]
-    networks: [nomad-app, nomad-core]                     # AI·clamd에는 닿지 않는다
+    networks: [youp-app, youp-core]
     deploy: {resources: {limits: {memory: 512M, cpus: "1.0"}}}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -47,216 +70,31 @@ services:
     <<: *hardened
     profiles: [core]
     build:
-      context: ${WORKER_CONTEXT:-../../apps/api}
-      dockerfile: ../../infra/docker/services/worker/Dockerfile
-    image: nomad/worker:0.1.0
-    # 포트 공개 없음. 내부 HTTP(8001)는 nomad-core 안에서만, 서비스 토큰 필수 (rag 검색 등 service_role 오케스트레이션)
+      context: ${REPO_CONTEXT:-../..}
+      dockerfile: infra/docker/services/worker/Dockerfile
+    image: youp/ai-worker:0.1.0
+    # 포트 공개 없음. 내부 HTTP(8001)는 youp-core 안에서만, 서비스 토큰 필수
     environment:
       SUPABASE_URL: ${SUPABASE_URL:-http://host.docker.internal:54321}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}   # 서비스 키는 worker에만 (contracts/ACCESS.md)
-      WORKER_INTERNAL_TOKEN: ${WORKER_INTERNAL_TOKEN:-}   # 8001 요청은 이 토큰 필수(앱에서 검증)
-      STT_URL: http://stt:8080
-      OCR_URL: http://ocr:8080
-      EMBED_URL: http://embed:80
-      CLAMD_HOST: clamd
-      CLAMD_PORT: "3310"
-      STT_MAX_UPLOAD_MB: ${STT_MAX_UPLOAD_MB:-100}
-      STT_MAX_AUDIO_SECONDS: ${STT_MAX_AUDIO_SECONDS:-3600}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      WORKER_INTERNAL_TOKEN: ${WORKER_INTERNAL_TOKEN:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}         # LLM 키는 worker에만
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}               # 임베딩 1536차원
+      LLM_MONTHLY_BUDGET_KRW: ${LLM_MONTHLY_BUDGET_KRW:-}   # 초과 시 규칙 기반으로 대체 (기획서 9장)
+      TZ: Asia/Seoul                                    # cron 06:00 · 00:10
     extra_hosts: ["host.docker.internal:host-gateway"]
-    networks: [nomad-app, nomad-core, nomad-ai]
-    depends_on:                       # 켜진 프로파일의 서비스만 기다린다(없으면 무시), healthy 대기 안 함
-      clamd: {condition: service_started, required: false}
-      stt-whisper-cpu: {condition: service_started, required: false}
-      stt-whisper-gpu: {condition: service_started, required: false}
-      ocr-paddle-cpu: {condition: service_started, required: false}
-      embeddings-cpu: {condition: service_started, required: false}
-      embeddings-gpu: {condition: service_started, required: false}
+    networks: [youp-app, youp-core]
     deploy: {resources: {limits: {memory: 512M, cpus: "1.0"}}}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/healthz', timeout=3)"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 30s
 
-  # ---------- security ----------
-  clamd:
-    <<: *official
-    profiles: [security]
-    image: clamav/clamav:1.5.4-debian13-slim            # 확인일 2026-10-28
-    environment:
-      <<: *offline
-      CLAMAV_NO_FRESHCLAMD: "true"                      # 갱신은 clamav-update가 맡는다
-    volumes:
-      - clamav-db:/var/lib/clamav
-      - ./services/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
-    read_only: true                                     # 실측 필요: 기동 실패 시 tmpfs 경로 추가
-    tmpfs: ["/tmp", "/run/clamav", "/var/log/clamav"]
-    networks:
-      nomad-ai: {aliases: [clamd]}
-    depends_on:
-      clamav-update: {condition: service_healthy}
-    deploy: {resources: {limits: {memory: 3G, cpus: "2.0"}}}
-    healthcheck:
-      test: ["CMD", "clamdcheck.sh"]                    # 공식 이미지 내장 (확인 필요)
-      interval: 60s
-      timeout: 10s
-      retries: 3
-      start_period: 300s
-
-  clamav-update:
-    <<: *official
-    profiles: [security]
-    image: clamav/clamav:1.5.4-debian13-slim
-    environment:
-      CLAMAV_NO_CLAMD: "true"                           # freshclam 전용
-    volumes:
-      - clamav-db:/var/lib/clamav
-    networks: [nomad-egress]
-    deploy: {resources: {limits: {memory: 512M, cpus: "0.5"}}}
-    healthcheck:                                        # DB 받기 완료 확인 (이미지 내 sh 사용)
-      test: ["CMD", "sh", "-c", "test -f /var/lib/clamav/main.cvd -o -f /var/lib/clamav/main.cld"]
-      interval: 15s
-      timeout: 5s
-      retries: 40
-      start_period: 60s
-
-  # ---------- ai-cpu ----------
-  stt-whisper-cpu:
-    <<: *official
-    profiles: [ai-cpu]
-    image: ${STT_IMAGE_CPU:?고정 태그 또는 digest 지정}   # 기본값 없음. 확인 방법은 README
-    entrypoint: ["whisper-server"]
-    command: ["--host", "0.0.0.0", "--port", "8080", "-m", "/models/ggml-base.bin"]
-    volumes: ["models-whisper:/models:ro"]
-    networks:
-      nomad-ai: {aliases: [stt]}
-    deploy: {resources: {limits: {memory: 4G, cpus: "4.0"}}}
-    # healthcheck: 실측 후 추가 (이미지에 curl·헬스 경로 근거 없음). 기동은 service_started로 본다
-
-  ocr-paddle-cpu:
-    <<: *hardened
-    profiles: [ai-cpu]
-    build:
-      context: ${OCR_CONTEXT:-../../apps/ocr-worker}    # 프로젝트 apps/ocr-worker (서버 코드는 프로젝트 것)
-      dockerfile: ../../infra/docker/services/ocr-paddle/Dockerfile
-    image: nomad/ocr-paddle:0.1.0
-    environment:
-      <<: *offline
-      PADDLE_PDX_CACHE_HOME: /models
-    volumes: ["models-ocr:/models:ro"]
-    networks:
-      nomad-ai: {aliases: [ocr]}
-    deploy: {resources: {limits: {memory: 3G, cpus: "2.0"}}}
-
-  embeddings-cpu:
-    <<: *official
-    profiles: [ai-cpu]
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.9    # 확인일 2026-10-28
-    command: ["--model-id", "/data/bge-m3", "--port", "80"]         # bge-m3 지원 실측 필요
-    environment: *offline
-    volumes: ["models-embed:/data:ro"]
-    networks:
-      nomad-ai: {aliases: [embed]}
-    deploy: {resources: {limits: {memory: 4G, cpus: "4.0"}}}
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:80/health"]     # 확인 필요
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 600s
-
-  # ---------- ai-gpu (nvidia-container-toolkit 필요) ----------
-  stt-whisper-gpu:
-    <<: *official
-    profiles: [ai-gpu]
-    image: ${STT_IMAGE_GPU:?고정 태그 또는 digest 지정}   # amd64 전용. 기본값 없음
-    entrypoint: ["whisper-server"]
-    command: ["--host", "0.0.0.0", "--port", "8080", "-m", "/models/ggml-base.bin"]
-    volumes: ["models-whisper:/models:ro"]
-    networks:
-      nomad-ai: {aliases: [stt]}
-    deploy:
-      resources:
-        limits: {memory: 4G}
-        reservations:
-          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
-    # healthcheck: 실측 후 추가 (이미지에 curl·헬스 경로 근거 없음). 기동은 service_started로 본다
-
-  embeddings-gpu:
-    <<: *official
-    profiles: [ai-gpu]
-    image: ${TEI_GPU_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cuda-1.9}   # GPU 세대별 태그는 README 표
-    command: ["--model-id", "/data/bge-m3", "--port", "80"]
-    environment: *offline
-    volumes: ["models-embed:/data:ro"]
-    networks:
-      nomad-ai: {aliases: [embed]}
-    deploy:
-      resources:
-        limits: {memory: 4G}
-        reservations:
-          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:80/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 600s
-
-  # ---------- fetch (일회성: docker compose --profile fetch run --rm models-fetch) ----------
-  models-fetch:
-    profiles: [fetch]
-    image: python:3.13.18-slim-trixie                   # 확인일 2026-10-28
-    restart: "no"
-    security_opt: ["no-new-privileges:true"]
-    cap_drop: [ALL]
-    user: "0:0"                                         # named volume 쓰기용. 일회성·egress 전용
-    environment:
-      HOME: /tmp
-      PIP_TARGET: /tmp/pylib
-      PYTHONPATH: /tmp/pylib
-      BGE_M3_REVISION: ${BGE_M3_REVISION:?bge-m3 커밋 해시 지정}
-    tmpfs: ["/tmp"]
-    entrypoint: ["python", "-c"]
-    command:
-      - |
-        import os, subprocess, sys
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "huggingface_hub==1.33.0"])   # 2026-10-28 확인: 1.x 마지막(2.x는 API 변경 확인 후 상향)
-        from huggingface_hub import hf_hub_download, snapshot_download
-        hf_hub_download("ggerganov/whisper.cpp", "ggml-base.bin", local_dir="/models-whisper")
-        snapshot_download("BAAI/bge-m3", revision=os.environ["BGE_M3_REVISION"], local_dir="/models-embed/bge-m3",
-                          allow_patterns=["*.safetensors", "tokenizer*", "sentencepiece*", "special_tokens_map.json", "config*.json", "modules.json", "1_Pooling/*"])
-    volumes:
-      - models-whisper:/models-whisper
-      - models-embed:/models-embed
-    networks: [nomad-egress]
-
-  models-fetch-ocr:
-    profiles: [fetch]
-    build:
-      context: ${OCR_CONTEXT:-../../apps/ocr-worker}
-      dockerfile: ../../infra/docker/services/ocr-paddle/Dockerfile
-    image: nomad/ocr-paddle:0.1.0
-    restart: "no"
-    security_opt: ["no-new-privileges:true"]
-    cap_drop: [ALL]
-    user: "10001:10001"
-    environment:
-      PADDLE_PDX_CACHE_HOME: /models
-    entrypoint: ["python", "-c"]
-    command: ["from paddleocr import PaddleOCR; PaddleOCR()"]   # 첫 실행 때 모델을 받는다 (확인 필요)
-    volumes: ["models-ocr:/models"]
-    networks: [nomad-egress]
-
 networks:
-  nomad-core: {internal: true}           # api↔worker 전용. 외부 접근 불가
-  nomad-ai: {internal: true}             # worker↔stt·ocr·embed·clamd 전용. 외부 접근 불가
-  nomad-app: {}                          # api·worker 전용 (Supabase·결제·알림 공급자 호출)
-  nomad-egress: {}                       # 갱신·모델 받기 전용 컨테이너만
+  youp-core: {internal: true}            # api↔worker↔db 전용. 외부 접근 불가
+  youp-app: {}                           # api·worker 전용 (Supabase·LLM·공공데이터·교통 API 호출)
 
 volumes:
-  models-whisper:
-  models-embed:
-  models-ocr:
-  clamav-db:
+  db-data:

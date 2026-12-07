@@ -4,9 +4,20 @@
 !.env.example
 node_modules/
 .next/
+out/
+dist/
+.turbo/
+coverage/
 *.pem
 *.key
 *.p12
 *.pfx
 id_rsa*
 id_ed25519*
+*.tsbuildinfo
+!apps/api/.env.development
+
+# Playwright 결과물
+test-results/
+playwright-report/
+blob-report/

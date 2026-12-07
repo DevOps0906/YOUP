@@ -1,23 +1,26 @@
 # syntax=docker/dockerfile:1
-# api 템플릿 — 앱 코드·requirements.txt는 프로젝트 것(빌드 컨텍스트 루트). 확인일 2026-10-28
-ARG PYTHON_IMAGE=python:3.14.10-slim-trixie
+# api(Next.js 16 Route Handlers) — 빌드 컨텍스트는 모노레포 루트. 확인일 2026-12-07
+# 전제: apps/api/package.json name "@youp/api", next.config의 output: 'standalone', 루트 packageManager(pnpm) 고정
+ARG NODE_IMAGE=node:24.23-trixie-slim
 
-FROM ${PYTHON_IMAGE} AS builder
-WORKDIR /build
-COPY requirements.txt ./
-RUN python -m venv /opt/venv \
- && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+FROM ${NODE_IMAGE} AS builder
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1
+RUN corepack enable
+WORKDIR /repo
+COPY . .
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter "@youp/api..." \
+ && pnpm --filter @youp/api build
 
-FROM ${PYTHON_IMAGE}
-ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+FROM ${NODE_IMAGE}
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8000 HOSTNAME=0.0.0.0
 RUN groupadd --gid 10001 app \
- && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app \
- && mkdir -p /app && chown 10001:10001 /app
-COPY --from=builder /opt/venv /opt/venv
-COPY --chown=10001:10001 . /app
+ && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
+COPY --from=builder --chown=10001:10001 /repo/apps/api/.next/standalone ./
+COPY --from=builder --chown=10001:10001 /repo/apps/api/.next/static ./apps/api/.next/static
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD ["python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+CMD ["node", "apps/api/server.js"]

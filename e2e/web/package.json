@@ -1,0 +1,16 @@
+{
+  "name": "@youp/e2e-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "@youp/config": "workspace:*",
+    "typescript": "7.0.2"
+  }
+}

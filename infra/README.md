@@ -1,6 +1,6 @@
 # infra — YOUP 실행 환경
 
-근거: `docs/YOUP_개발기획서.md` 6장 · `docs/decisions/0007-docker-compose.md`
+근거: `docs/YOUP_개발기획서.md` 6장 · `docs/decisions/0010-docker-compose.md`
 
 ## 구성
 ```

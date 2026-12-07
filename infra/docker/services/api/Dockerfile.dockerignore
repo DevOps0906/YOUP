@@ -1,17 +1,26 @@
-# BuildKit이 Dockerfile 옆에서 이 파일을 찾는다(복사 불필요)
+# BuildKit이 Dockerfile 옆에서 이 파일을 찾는다(복사 불필요). 컨텍스트 = 모노레포 루트
 **/.env
 **/.env.*
 !**/.env.example
 **/*.pem
 **/*.key
+**/*.p12
+**/*.pfx
 **/.git
-**/__pycache__
-**/*.pyc
-.venv
-venv
-node_modules
-tests
-.pytest_cache
-.mypy_cache
-.ruff_cache
-*.md
+**/node_modules
+**/.next
+**/out
+**/dist
+**/.turbo
+**/coverage
+.nomad
+.claude
+.codex
+.gemini
+docs
+e2e
+tasks
+infra
+apps/youth/android
+apps/youth/ios
+apps/console/src-tauri
