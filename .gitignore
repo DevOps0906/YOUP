@@ -1,0 +1,17 @@
+.nomad/
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+out/
+dist/
+.turbo/
+coverage/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*.tsbuildinfo
