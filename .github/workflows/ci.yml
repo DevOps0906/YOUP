@@ -113,6 +113,46 @@ jobs:
           done
           echo "DB 테스트 통과"
 
+  e2e:
+    name: 웹 E2E (Playwright · 메모리 DB)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+
+      - name: pnpm 설치 (package.json packageManager 버전)
+        uses: pnpm/action-setup@v6
+
+      - name: Node.js 24 LTS
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: 의존성 설치
+        run: pnpm install --frozen-lockfile
+
+      # 러너에 설치된 Chrome을 쓴다(channel: 'chrome') — Playwright 브라우저 내려받기 없음
+      - name: Chrome 확인
+        run: google-chrome --version
+
+      # playwright.config.ts의 webServer가 api(DB_MODE=memory)·청년 앱·콘솔 개발 서버를 띄운다
+      - name: E2E 실행
+        run: pnpm e2e
+
+      - name: 실패 시 보고서·추적 파일 올리기
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            e2e/web/playwright-report/
+            e2e/web/test-results/
+          retention-days: 7
+
   secrets:
     name: 저장소 비밀값 검사
     runs-on: ubuntu-24.04
