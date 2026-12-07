@@ -1,0 +1,44 @@
+flowchart LR
+  classDef client fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef svc fill:#FFFFFF,stroke:#13254A,color:#1B2435
+  classDef ext fill:#F4F6FA,stroke:#68717F,color:#1B2435
+
+  subgraph CL["사용 화면"]
+    Y["청년 앱<br/>Capacitor Android/iOS"]:::client
+    T["기관 콘솔<br/>Tauri 데스크톱"]:::client
+    M["모바일 승인함"]:::client
+    QR["현장 QR 화면"]:::client
+  end
+  subgraph DC["docker compose up"]
+    CA["caddy<br/>HTTPS 프록시"]:::svc
+    API["api<br/>Next.js 서버"]:::svc
+    AU["auth<br/>소셜 로그인 (Supabase Auth)"]:::svc
+    RT["realtime<br/>구독"]:::svc
+    DB[("db<br/>Postgres + pgvector")]:::svc
+    AI["ai-worker<br/>추천·수집·리포트"]:::svc
+    DW["dashboard-web<br/>콘솔 웹 화면"]:::svc
+  end
+  subgraph EX["외부 연동"]
+    P1["문화포털 · 공공데이터 API"]:::ext
+    P2["구청·문화재단 공지"]:::ext
+    P3["카카오 로그인 · 지도"]:::ext
+    P4["대중교통 경로 API"]:::ext
+    P5["LLM API (Claude · OpenAI)"]:::ext
+  end
+  Y --> CA
+  T --> CA
+  M --> CA
+  QR --> CA
+  CA --> API
+  CA --> AU
+  CA --> RT
+  CA --> DW
+  API --> DB
+  AU --> DB
+  RT --> DB
+  AI --> DB
+  AI --> P1
+  AI --> P2
+  AI --> P5
+  API --> P4
+  AU --> P3

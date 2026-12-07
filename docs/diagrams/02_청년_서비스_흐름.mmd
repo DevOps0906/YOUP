@@ -1,0 +1,22 @@
+flowchart TD
+  classDef ai fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef rule fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef opt fill:#FFFFFF,stroke:#68717F,stroke-dasharray:4 3,color:#1B2435
+
+  A1["소셜 로그인<br/>카카오·네이버·Apple·Google<br/>+500P"]:::rule --> A2["첫 화면<br/>오늘은 어떻게 즐기고 싶나요?<br/>관심 · 오늘의 방식 0~3"]:::rule
+  A2 -.-> O1["MBTI 성향 테스트<br/>12문항 · +300P (선택)"]:::opt
+  A2 -.-> O2["생활 설문<br/>10문항 · +300P (선택)"]:::opt
+  A2 --> B1["오늘의 할 일 1~3개<br/>추천 이유 한 줄"]:::ai
+  O1 -.-> B1
+  O2 -.-> B1
+  B1 --> B2["현장 미리보기 4문항<br/>원문 값 + AI 요약 + 근거"]:::ai
+  B2 --> B3["이동 비용<br/>왕복 교통비 · 받는 포인트"]:::rule
+  B3 --> C1{"도착 또는 신청"}
+  C1 -- "신청" --> C0["신청 완료<br/>캘린더 점선 · 전날 알림"]:::rule
+  C1 -- "도착" --> C2["QR 인증<br/>60초 토큰 · 50m 안"]:::rule
+  C2 --> C3["출석 도장<br/>하루 1회 · +50P"]:::rule
+  C3 --> C4["어땠나요?<br/>3택 · 한 줄 소감 · +50P"]:::ai
+  C4 --> C5["다음 걸음<br/>같은 단계 / 한 칸 위 / 한 칸 아래"]:::ai
+  C5 --> A2
+  C3 --> D1["포인트 원장"]:::rule --> D2["동네 가게 쿠폰"]:::rule
+  C2 -. "같은 기기·짧은 간격" .-> H1["적립 보류 (L1)<br/>운영자 확인"]:::rule

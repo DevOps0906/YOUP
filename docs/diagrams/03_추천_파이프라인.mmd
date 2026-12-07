@@ -1,0 +1,15 @@
+flowchart TD
+  classDef code fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef llm fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef data fill:#F4F6FA,stroke:#68717F,color:#1B2435
+
+  T["cron 06:00<br/>ai-worker"]:::code --> U["사용자별 입력 모으기<br/>오늘의 방식 · MBTI 4축 · 생활 설문<br/>최근 4주 활동 · 날씨"]:::data
+  U --> F["① 걸러내기 (코드)<br/>candidate_events()<br/>단계 · 거리 · 예산 · 날짜 · 숨긴 행사"]:::code
+  F --> V["② 찾기 (pgvector)<br/>취향 임베딩과 가까운 20개<br/>HNSW · cosine"]:::code
+  V --> W["가중치 (코드)<br/>α = min(활동 수 / 5, 1)<br/>점수 = 유사도 + (1-α)·성향 + α·습관"]:::code
+  W --> L["③ 고르기 (LLM)<br/>후보 20개 중 1~3개 + 이유 한 줄<br/>JSON 구조화 출력"]:::llm
+  L --> C{"검증 (코드)<br/>후보 안의 id인가? · 금액 재계산<br/>금지어(고립·진단) 없음?"}:::code
+  C -- "통과" --> R["recommendations 저장<br/>rank 1~3"]:::data
+  C -- "실패" --> B["규칙 기반 상위 3개로 대체"]:::code --> R
+  R --> A["앱 홈 · 오늘의 할 일"]:::data
+  A --> FB["④ 배우기<br/>노출·상세·dismiss·어땠나요?"]:::data --> U
