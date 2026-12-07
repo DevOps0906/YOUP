@@ -17,6 +17,9 @@
 | task-009a | 명세 01 테스트용 mock 소셜 로그인 (청년 4개 제공사 · 운영자 역할 선택, Supabase 호환 JWT 발급) | M0 | `docs/specs/01-auth.md` | 높음 | 하위 에이전트 ×3 | 완료 (DB 연동 확인 전) |
 | task-009 | 명세 01 실제 소셜 로그인 (Supabase Auth · 카카오 → 나머지) — mock 교체 | M0~ | `docs/specs/01-auth.md` | 높음 | builder | 대기 (실계정·Supabase 필요) |
 | task-010 | `apps/console` 웹 골격 · `packages/{core,supabase}` | M0 2주 | 명세 11 · ADR 0002 | 보통 | builder | 완료 (task-003·012에 흡수) |
+| task-014 | 명세 13 V0 음성으로 듣기 (`toSpeechText` · 브라우저 TTS · 듣기 버튼 · 음성 설정) | M1 | `docs/specs/13-voice.md` · ADR 0007 | 낮음 | 팀장 + 하위 에이전트 | 진행 |
+| task-015 | 명세 13 V1 음성 소감 (녹음 → `/api/voice/transcribe` → 확인 후 저장, 음성 미보관) + STT 비교(CER·지연·비용) | M3 | 명세 13 · AI_Voice D14·D31·D32·D43 | 높음 | builder | 대기 (STT 선택 필요) |
+| task-016 | 명세 13 V2 음성 길잡이 (Cascade · 상태 머신 + LLM 읽기 도구 · 안전 규칙 층 · 지연 예산 · 레드팀) | M2 이후 | 명세 13 · AI_Voice D21·D23·D34·D41·D49 | 높음 | builder | 대기 (ai-worker 후) |
 | task-011 | 0002 마이그레이션 (`v_org_holds` · `v_org_ledger_recent` · `org_budgets` · `partners.pin_hash` · `kiosk_devices` · `point_holds.appealed_at`) + 아래 "0002에 넣을 DB 수정" | M1 | 기획서 7-1 · 보안 리뷰 | 높음 | builder | 대기 (DB 실행 환경 필요) |
 
 상태: 대기 / 진행 / 완료 / 보류 · 위험도 → 워커 model: 낮음 haiku · 보통 sonnet · 높음 opus
