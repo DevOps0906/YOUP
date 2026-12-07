@@ -4,6 +4,53 @@
 
 MVP 핵심 흐름(청년 앱 · 기관 콘솔 · API)이 들어 있습니다. 외부 DB·실계정 없이 mock 데이터로 바로 시연할 수 있습니다.
 
+## 설치 · 설정 (macOS · Windows · Linux)
+
+처음 한 번만 합니다. **필수**는 Git · Node.js 24 이상(LTS 권장) · pnpm 12 · Chrome이고, **Docker는 실제 DB(로컬 Supabase)로 볼 때만** 필요합니다. Docker 없이도 [메모리 DB로 테스트](#docker-없이-테스트하기)할 수 있습니다.
+
+### 1. 필수 도구
+
+| 도구 | macOS (맥북) | Windows (데스크톱) | Linux (Ubuntu·Debian 기준) |
+| --- | --- | --- | --- |
+| 패키지 관리자 | [Homebrew](https://brew.sh): `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"` | `winget` (Windows 10·11 기본 포함) | `apt` |
+| Git | `brew install git` (또는 `xcode-select --install`) | `winget install Git.Git` → **Git Bash** 함께 설치됨 | `sudo apt install -y git` |
+| Node.js 24 이상 (LTS 권장) | `brew install node` | `winget install OpenJS.NodeJS.LTS` | `curl -fsSL https://deb.nodesource.com/setup_lts.x \| sudo -E bash -` → `sudo apt install -y nodejs` |
+| pnpm 12 | `corepack enable` | `corepack enable` (관리자 PowerShell) | `sudo corepack enable` |
+| Chrome (E2E용) | `brew install --cask google-chrome` | `winget install Google.Chrome` | [chrome.com](https://www.google.com/chrome/)에서 `.deb` 받아 `sudo apt install ./google-chrome-stable_current_amd64.deb` |
+
+- 버전 확인: `git --version` · `node -v`(v24 이상) · `pnpm -v`(저장소 폴더에서 실행하면 corepack이 12.26을 받아 옴).
+- nvm·fnm 같은 Node 버전 관리자를 써도 됩니다(`nvm install --lts`).
+- Windows: 이 문서의 셸 명령은 **Git Bash** 기준입니다. PowerShell도 `pnpm` 명령은 똑같이 됩니다.
+
+### 2. 저장소 받기 · 의존성 설치 (세 OS 같음)
+
+```bash
+git clone https://github.com/DevOps0906/YOUP.git
+cd YOUP
+pnpm install
+```
+
+### 3. Docker (선택 — 실제 DB로 볼 때만)
+
+| | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| 설치 | [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/) — Apple 칩(M1~)·Intel 칩 중 내 Mac에 맞는 것. 또는 `brew install --cask docker` | [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) — 설치 중 **WSL 2** 사용 선택. 또는 `winget install Docker.DockerDesktop` | Docker Engine: `curl -fsSL https://get.docker.com \| sudo sh` |
+| 설치 후 | Docker Desktop 앱 실행 | 재부팅 → Docker Desktop 실행. WSL이 없다고 나오면 관리자 PowerShell에서 `wsl --install` 후 재부팅 | `sudo usermod -aG docker $USER` → 로그아웃 후 다시 로그인(sudo 없이 docker 쓰기). `sudo systemctl enable --now docker` |
+| 실행 확인 | `docker ps` 가 오류 없이 표 출력 | `docker ps` (Git Bash·PowerShell) | `docker ps` |
+| 자원 | Docker Desktop → Settings → Resources에서 메모리 4GB 이상 | 같음 | 제한 없음 |
+
+- PC를 켤 때마다 Docker Desktop(macOS·Windows)을 먼저 실행해야 합니다. 엔진이 뜨는 데 몇 분 걸릴 수 있습니다. Linux는 `systemctl enable`로 자동 시작됩니다.
+- Docker가 준비되면 [`infra/README.md`](infra/README.md)의 ‘로컬 개발’ 절대로 Supabase를 띄우고 `apps/api/.env.local`을 만듭니다.
+
+### 4. OS별로 다른 점
+
+| 항목 | macOS · Linux | Windows (Git Bash) |
+| --- | --- | --- |
+| DB 테스트·마이그레이션 스크립트 | `bash infra/docker/scripts/db-test.sh` | `MSYS_NO_PATHCONV=1 bash infra/docker/scripts/db-test.sh` (Git Bash가 컨테이너 경로를 Windows 경로로 바꾸지 않게) 또는 PowerShell에서 `infra/docker/scripts/db-test.ps1` |
+| 포트 8000·3000·3001·54321·54322가 이미 쓰이는지 | `lsof -i :8000` | PowerShell: `Get-NetTCPConnection -LocalPort 8000` |
+| 줄바꿈 | 그대로 | `git config --global core.autocrlf true` 권장 |
+| 파일 감시 느림 경고(Next.js) | — | 저장소를 네트워크 드라이브가 아닌 로컬 디스크에 두면 사라짐. 무시해도 동작함 |
+
 ## 바로 시연하기 (외부 DB 없음)
 
 저장소 루트에서 아래 순서대로 실행합니다. 2~4는 터미널을 하나씩 따로 엽니다. 실제 DB(로컬 Supabase)로 볼 때는 **Docker Desktop을 먼저 실행**해 두세요(아래 ‘로그인 경로’의 안내 참고).
