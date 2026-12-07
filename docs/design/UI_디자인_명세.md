@@ -327,6 +327,7 @@
 | [감사 로그](https://claude.ai/artifact/82yyUMYhPciBp3Stzxunvt#artboard-Audit) | 무한 스크롤 대신 페이지 50행 |
 | [모바일 승인함](https://claude.ai/artifact/82yyUMYhPciBp3Stzxunvt#artboard-MobileApprovals) | 같은 콘솔 빌드의 좁은 화면 전용 경로 |
 | [현장 QR 화면](https://claude.ai/artifact/82yyUMYhPciBp3Stzxunvt#artboard-QrDisplay) | QR 비밀값은 브라우저에 두지 않음. 서버가 만든 토큰만 받아 그림 |
+| 유저 관리 (`/users`, 시안 없음 — 2026-12-07 사용자 요청) | 사이드바 맨 아래 ‘유저 관리’. 역할별 인원 타일 4개 + 역할 필터(전체·관리자·담당자·보기 전용·청년) + 표. 운영자는 O-XXXX(실제 로그인이면 이메일), 청년은 U-XXXX·가입·단계·참여 수·마지막 참여·상태만(닉네임·연령대·연락처 없음). 기존 콘솔 컴포넌트·토큰만 사용 |
 
 **공통**
 - 시안의 `[역삼동]`, `[구립도서관]`, `[운영자 이름]` 같은 대괄호 값은 실제 데이터로 채웁니다.

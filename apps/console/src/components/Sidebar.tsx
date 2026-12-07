@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   ScrollText,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -41,6 +42,7 @@ const items: NavItem[] = [
   { label: '음성 지원', icon: AudioLines, href: '/voice' },
   { label: '성과 리포트', icon: FileText, href: '/reports' },
   { label: '감사 로그', icon: ScrollText, href: '/audit' },
+  { label: '유저 관리', icon: Users, href: '/users' },
 ];
 
 function normalize(path: string): string {

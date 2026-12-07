@@ -6,13 +6,17 @@ MVP 핵심 흐름(청년 앱 · 기관 콘솔 · API)이 들어 있습니다. �
 
 ## 바로 시연하기 (외부 DB 없음)
 
-```powershell
-pnpm install
-pnpm --filter @youp/api dev       # :8000 — DB_MODE=memory: PGlite 메모리 DB에 마이그레이션·시드·시연 데이터 적용
-pnpm --filter @youp/youth dev     # :3000 — 청년 앱
-pnpm --filter @youp/console dev   # :3001 — 기관 콘솔 · 현장 QR 화면
-node apps/api/demo/smoke.mjs      # API 흐름 자동 점검 (시연 데이터가 조금 바뀐다)
-```
+저장소 루트에서 아래 순서대로 실행합니다. 2~4는 터미널을 하나씩 따로 엽니다.
+
+| 순서 | 명령 | 포트 | 하는 일 |
+| --- | --- | --- | --- |
+| 1 | `pnpm install` | — | 의존성 설치 (처음 한 번) |
+| 2 | `pnpm --filter @youp/api dev` | 8000 | API 서버. `DB_MODE=memory`면 PGlite 메모리 DB에 마이그레이션·시드·시연 데이터를 넣고 시작 |
+| 3 | `pnpm --filter @youp/youth dev` | 3000 | 청년 앱 |
+| 4 | `pnpm --filter @youp/console dev` | 3001 | 기관 콘솔 · 현장 QR 화면 |
+| 5 | `node apps/api/demo/smoke.mjs` | — | (선택) API 흐름 자동 점검. 시연 데이터가 조금 바뀐다 |
+
+- `apps/api/.env.local`이 있으면 그 설정이 우선합니다. 실제 DB(로컬 Supabase)에 연결돼 있으면 메모리 DB 대신 그 DB를 씁니다.
 
 ## 로그인 경로
 
@@ -27,7 +31,7 @@ node apps/api/demo/smoke.mjs      # API 흐름 자동 점검 (시연 데이터�
 
 - api를 다시 켜면 메모리 DB가 처음 상태로 돌아갑니다. 예전 로그인은 자동으로 풀리고 로그인 화면으로 이동합니다.
 - QR 인증: 현장 QR 화면 아래의 QR 내용을 청년 앱 `/checkin`의 ‘QR 내용 직접 입력’에 넣습니다. 위치 확인(50m)은 PC 크롬 개발자 도구 → Sensors에서 위치를 37.5012, 127.0371로 바꿉니다. 위치가 안 되면 현장 화면의 6자리 코드로도 인증할 수 있습니다.
-- 메모리 DB·mock 로그인은 `DB_MODE=memory`이고 운영이 아닐 때만 켜집니다. 실제 DB는 `apps/api/.env.local`에 `DB_MODE=postgres`와 `DATABASE_URL`.
+- 메모리 DB·mock 로그인은 `DB_MODE=memory`이고 운영이 아닐 때만 켜집니다. 실제 DB(로컬 self-hosted Supabase) 연결 방법은 [`infra/README.md`](infra/README.md)의 ‘로컬 개발’ 절.
 
 ## 화면 형태
 
@@ -43,7 +47,7 @@ node apps/api/demo/smoke.mjs      # API 흐름 자동 점검 (시연 데이터�
 
 ### 2. 관리자형 — 기관 콘솔 (데스크톱, 파랑 `#1F5BD8` · 남색 사이드바)
 
-현황 · 승인함 · 행사·미션 · 단계·사다리 · 포인트·예산 · 설문 집계 · AI 에이전트 · 음성 · 성과 리포트 · 감사 로그. 개인 정보 없이 집계만(5명 미만은 ‘—’).
+현황 · 승인함 · 행사·미션 · 단계·사다리 · 포인트·예산 · 설문 집계 · AI 에이전트 · 음성 · 성과 리포트 · 감사 로그 · 유저 관리. 개인 정보 없이 집계만(5명 미만은 ‘—’).
 
 | 로그인 | 현황 (실시간) |
 | --- | --- |
@@ -52,6 +56,10 @@ node apps/api/demo/smoke.mjs      # API 흐름 자동 점검 (시연 데이터�
 | 승인함 | 성과 리포트 (승인하고 기관에 제출 · PDF) |
 | --- | --- |
 | ![승인함](docs/images/screens/console-approvals.png) | ![성과 리포트](docs/images/screens/console-reports.png) |
+
+| 유저 관리 (역할별 명단 · 청년은 익명 ID만) |
+| --- |
+| ![유저 관리](docs/images/screens/console-users.png) |
 
 ### 3. QR형 — 현장 QR 화면 + 청년 앱 QR 인증
 
@@ -70,7 +78,7 @@ node apps/api/demo/smoke.mjs      # API 흐름 자동 점검 (시연 데이터�
 | P0 사전 | — | 기관 협약·의향서, 결정 사항 정리 | 진행 — 기관 확정 필요 항목 남음(ADR 0008 임시 규칙 4건 등) |
 | M0 기반 | 1~2 | 모노레포 · CI · Docker · DB 마이그레이션 · 로그인 · UI 토큰 | ✅ 완료 — 로그인은 mock(실제 카카오 등은 task-009 대기) |
 | M1 핵심 흐름 | 3~4 | 첫 화면 → 규칙 추천 → 미리보기 → QR → 출석 → 원장 → 콘솔 현황 실시간 | ✅ 완료 (메모리 DB 기준) |
-| G1 관문 | — | 휴대폰 인증 → 콘솔 숫자 5초 안 반영 | 메모리 DB에서 확인(29ms) · 실제 휴대폰·Supabase로는 미확인 |
+| G1 관문 | — | 휴대폰 인증 → 콘솔 숫자 5초 안 반영 | 메모리 DB·로컬 Supabase Postgres에서 확인 · 실제 휴대폰으로는 미확인 |
 | M2 AI 1차 | 5~6 | 수집 · 미리보기 초안 · 승인함 · 감사 로그 · RAG 추천 | ✅ 완료 — 키 없을 때 mock LLM |
 | 네이티브 내부 테스트 | 6 | Capacitor 앱 · TestFlight · Play 내부 트랙 | ⬜ 미착수 (지금은 웹으로만 실행) |
 | M3 나머지 기능 | 7~8 | MBTI·생활 설문 · 이동 비용·신청 · 피드백·다음 걸음 · 쿠폰 · 리포트 · 모바일 승인함 | ✅ 완료 (mock 데이터) — 행사 전날 알림만 남음 |
@@ -78,7 +86,7 @@ node apps/api/demo/smoke.mjs      # API 흐름 자동 점검 (시연 데이터�
 | M5 점검 | 11~12 | E2E 전체 · 권한 침투 · 부하 · 운영 매뉴얼 | 일부 — 웹 E2E 16건 · DB/SQL 테스트 · CI 통과 |
 | G2 관문 → 파일럿 | 13~24 | 청년 300명 · 월간 리포트 3회 | ⬜ 미착수 |
 
-**다음 할 일**: 실제 Supabase·DB 연결 → 실제 소셜 로그인(task-009) → 네이티브 앱 빌드 → 현장 데이터 입력. 작업 목록은 [`tasks/README.md`](tasks/README.md).
+**다음 할 일**: 실제 소셜 로그인(task-009, 로컬 Supabase 연결은 완료 — [`infra/README.md`](infra/README.md#로컬-개발-pnpm-dev--로컬-supabase-2026-12-07-확인)) → 네이티브 앱 빌드 → 현장 데이터 입력. 작업 목록은 [`tasks/README.md`](tasks/README.md).
 
 ## 먼저 읽기
 
