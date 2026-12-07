@@ -24,6 +24,7 @@
 - `POST /api/admin/proposals/:id` → `decide_proposal()`
 - `POST /api/admin/holds/:id` → `decide_hold()`
 - Supabase realtime: `org_live_counters`, `agent_proposals` (Supabase 도입 후)
+- `GET /api/admin/users`: 유저 관리(`/users`, 2026-12-07 추가). 같은 기관 운영자(`org_members` 역할·O-XXXX·실제 로그인이면 이메일) + `profiles.org_id`가 이 기관인 청년(U-XXXX·가입·단계·참여 수·마지막 참여·탈퇴 여부, 최근 500명 + 전체 수). 닉네임·연령대·연락처는 내보내지 않는다. 모든 운영자 역할이 읽기 가능.
 - `GET /api/admin/live` (SSE): Supabase 전까지의 실시간 경로. `event: change` + `AdminLiveEvent`(기관·지표·집계 값). [ADR 0009](../decisions/0009-console-live-sse-then-realtime.md)
 
 ## DB
@@ -43,11 +44,13 @@
 - 모바일 승인함: 같은 콘솔 빌드의 좁은 화면 전용 경로
 - 행사·미션: 원문 값은 읽기 전용. 미리보기 수정 시 `status='edited'`
 - 단계·사다리 설정: 화면에서 직접 수정 불가. ‘변경 제안하기’만
+- 유저 관리: 시안 없음. 역할 필터 + 표, 청년은 익명 ID만 (UI 명세 5장)
 
 ## 테스트
 - 권한: 운영자 points_ledger select → 0행
 - E2E: 앱 인증 → 콘솔 숫자 변경 (5초 안)
 - E2E: 승인 → 감사 로그 1줄
+- E2E: 유저 관리 역할 필터 · 청년은 U-XXXX만 (`e2e/web/tests/users.spec.ts`)
 
 ## 완료 기준
 - [ ] 위 수용 기준 전부 통과 (E2E 또는 SQL 테스트로)

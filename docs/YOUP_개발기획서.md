@@ -240,6 +240,7 @@ flowchart LR
 | 9 | [감사 로그](https://claude.ai/artifact/82yyUMYhPciBp3Stzxunvt#artboard-Audit) | `/audit` | `audit` | [12](specs/12-reports-audit.md) | Must |
 | 10 | [모바일 승인함](https://claude.ai/artifact/82yyUMYhPciBp3Stzxunvt#artboard-MobileApprovals) | `/m/approvals` | `approvals` | [11](specs/11-console-approvals.md) | Should |
 | 11 | [현장 QR 화면](https://claude.ai/artifact/82yyUMYhPciBp3Stzxunvt#artboard-QrDisplay) | `/kiosk/qr?site=` | `kiosk` | [07](specs/07-checkin.md) | Must |
+| 12 | 유저 관리 (시안 없음, UI 명세 5장) | `/users` | `users` | [11](specs/11-console-approvals.md) | Should |
 
 ### 4-3. 시안과 구현이 다른 핵심 네 곳
 
@@ -493,6 +494,7 @@ erDiagram
 | `GET /api/admin/reports?month=` | 월간 리포트 (PDF는 콘솔 화면의 ‘인쇄 · PDF로 저장’) | 집계 뷰 | [12](specs/12-reports-audit.md) |
 | `POST /api/admin/reports/submit` | ‘승인하고 기관에 제출’ — L2 승인 기록 | `submit_report` | [12](specs/12-reports-audit.md) |
 | `GET /api/admin/audit` · `GET /api/admin/audit/export` | 감사 로그 (50행 페이지) · CSV 내보내기 | `audit_log` | [12](specs/12-reports-audit.md) |
+| `GET /api/admin/users` | 유저 관리: 기관 운영자 명단(역할·O-XXXX·이메일) + 생활권 청년 익명 명단(U-XXXX, 최근 500명) | `org_members` · `profiles` · `checkins` | [11](specs/11-console-approvals.md) |
 
 **구현하며 추가·바뀐 경로 (2026-12-07)**
 

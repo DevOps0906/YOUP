@@ -57,8 +57,12 @@ revoke all on function notify_org_live_proposal() from public;
 revoke all on function notify_org_live_hold() from public;
 
 -- Supabase Realtime 발행 (Supabase가 아닌 Postgres·PGlite에는 발행이 없으므로 건너뛴다)
-do $$ begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table org_live_counters, agent_proposals;
-  end if;
+-- 0001이 이미 넣은 테이블은 건너뛴다(같은 테이블을 다시 넣으면 Supabase에서 오류 — 2026-12-07 실제 Supabase 적용 중 발견해 수정)
+do $$ declare t text; begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then return; end if;
+  foreach t in array array['org_live_counters', 'agent_proposals'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
 end $$;

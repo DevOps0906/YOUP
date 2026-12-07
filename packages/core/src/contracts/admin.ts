@@ -63,3 +63,40 @@ export type AdminProposalsResponse = z.infer<typeof AdminProposalsResponse>;
 export const DecideProposalRequest = z.object({ approve: z.boolean() });
 
 export const OkResponse = z.object({ ok: z.literal(true) });
+
+// ---------------------------------------------------------------------
+// GET /api/admin/users — 유저 관리 (기관 운영자 명단 + 청년 회원 익명 명단)
+// 청년은 이름·연락처·연령대 없이 익명 ID(U-XXXX)만 — 운영자는 개인을 식별하지 못한다(AGENTS.md 4장).
+// ---------------------------------------------------------------------
+
+export const AdminOperatorRole = z.enum(['admin', 'manager', 'viewer']);
+export type AdminOperatorRole = z.infer<typeof AdminOperatorRole>;
+
+export const AdminUsersResponse = z.object({
+  /** 같은 기관 운영자 (역할순 → 가입순) */
+  operators: z.array(
+    z.object({
+      /** 운영자 표시 ID (O-XXXX) */
+      tag: z.string(),
+      /** 실제 로그인 계정이면 이메일, mock 계정이면 null */
+      email: z.string().nullable(),
+      role: AdminOperatorRole,
+      joinedAt: IsoDateTime,
+      isMe: z.boolean(),
+    }),
+  ),
+  /** 기관 생활권 청년 회원 (최근 가입순, 최대 500명) */
+  youth: z.array(
+    z.object({
+      tag: z.string(),
+      joinedAt: IsoDateTime,
+      stage: z.number().int().min(0).max(4),
+      checkins: z.number().int(),
+      lastCheckinAt: IsoDateTime.nullable(),
+      status: z.enum(['active', 'deleted']),
+    }),
+  ),
+  /** 청년 전체 수 (목록이 500명에서 잘려도 전체 수는 정확) */
+  youthTotal: z.number().int(),
+});
+export type AdminUsersResponse = z.infer<typeof AdminUsersResponse>;

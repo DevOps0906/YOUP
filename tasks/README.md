@@ -33,6 +33,8 @@
 | task-016 | 명세 13 V2 음성 길잡이 (Cascade · 상태 머신 + LLM 읽기 도구 · 안전 규칙 층 · 지연 예산 · 레드팀) | M2 이후 | 명세 13 · AI_Voice D21·D23·D34·D41·D49 | 높음 | builder | 대기 (ai-worker는 task-024로 완료 → 착수 가능) |
 | task-011 | 0002 마이그레이션 (`v_org_holds` · `v_org_ledger_recent` · `org_budgets` · `partners.pin_hash` · `kiosk_devices` · `point_holds.appealed_at`) + 아래 "0002에 넣을 DB 수정" | M1 | 기획서 7-1 · 보안 리뷰 | 높음 | builder | 완료 (task-021 `0002_mvp_rules.sql`에 흡수) |
 | task-030 | MVP Must 수용 기준 마무리: 명세 06 캘린더 신청 점선 · 명세 12 ‘승인하고 기관에 제출’(0005 `submit_report`) — mock 데이터 기준 | M1 | 명세 06·12 · 사용자 요청(최소 MVP) | 높음 | 팀장 | 완료 (리뷰 생략 — 사용자 지시, 테스트만) |
+| task-031 | 로컬 self-hosted Supabase 연결: 기동·마이그레이션·시연 데이터·api postgres 모드, 실제 적용 버그 3건(roles.sql · 0004 · 0006) | M1 | 사용자 요청 · 기획서 6장 | 높음 | 팀장 | 완료 (리뷰 생략 — 사용자 지시) |
+| task-032 | 콘솔 ‘유저 관리’ GNB 메뉴: 운영자 역할별 명단 + 청년 익명 명단(`GET /api/admin/users`) | M3 | 사용자 요청 · 명세 11 | 보통 | 팀장 | 완료 |
 
 상태: 대기 / 진행 / 완료 / 보류 · 위험도 → 워커 model: 낮음 haiku · 보통 sonnet · 높음 opus
 

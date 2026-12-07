@@ -110,6 +110,8 @@ export function createApiClient(optsOrRequester: ApiClientOptions | Requester) {
       decideHold: (id: string, release: boolean) => request(c.OkResponse, 'POST', `/api/admin/holds/${encodeURIComponent(id)}`, { release }),
       proposals: () => request(c.AdminProposalsResponse, 'GET', '/api/admin/proposals?status=pending'),
       decideProposal: (id: number, approve: boolean) => request(c.OkResponse, 'POST', `/api/admin/proposals/${id}`, { approve }),
+      /** 유저 관리: 운영자 명단 + 청년 익명 명단 */
+      users: () => request(c.AdminUsersResponse, 'GET', '/api/admin/users'),
     },
   };
 }
