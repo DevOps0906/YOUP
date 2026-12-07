@@ -13,7 +13,7 @@
 
 ## 1. 디자인 토큰
 
-`packages/ui/src/tokens`에 같은 이름으로 정의하고, Tailwind preset(`@youp/config`)과 CSS 변수(`--yp-이름`)로 함께 내보냅니다.
+`packages/ui/src/styles/tokens.css` 한 파일에 같은 이름으로 정의합니다. Tailwind CSS v4 `@theme`로 유틸리티 클래스(`text-ink`, `bg-app-primary`, `rounded-card` …)와 CSS 변수(`--yp-이름`)를 함께 내보내며, 앱·콘솔은 `@import '@youp/ui/styles.css'`로 씁니다. 콘솔은 `<html data-theme="console">`로 `primary`를 파랑으로 바꿉니다. 클래스 이름표는 `packages/ui/README.md`.
 
 ### 1-1. 색
 
