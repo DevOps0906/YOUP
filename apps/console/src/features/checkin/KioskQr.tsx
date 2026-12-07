@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { KioskQrResponse } from '@youp/core';
-import { Button, Card, EmptyState, Notice, Spinner } from '@youp/ui';
+import { Button, Card, EmptyState, ListenButton, Notice, Spinner } from '@youp/ui';
 import { API_BASE_URL } from '@/lib/api';
+import { speechTransform } from '@/lib/speechTransform';
 import { QrGrid } from './QrGrid';
 
 /** 기기 키는 이 기기 localStorage에만 둔다(빌드·저장소에 넣지 않음). */
@@ -197,6 +198,15 @@ function KioskScreen({ site }: { site: string }) {
             ? '연결되면 자동으로 새 QR을 받아요. 그동안 화면의 QR은 인증되지 않을 수 있어요.'
             : '5초마다 다시 시도하고 있어요. 계속되면 기관 담당자에게 알려 주세요.'}
         </Notice>
+      ) : null}
+
+      {qr ? (
+        <ListenButton
+          size="lg"
+          label="음성 안내"
+          text={`휴대폰의 YOUP 앱으로 이 QR을 비춰 주세요. ${qr.label}, ${qr.eventTitle}.`}
+          transform={speechTransform}
+        />
       ) : null}
 
       <Button size="console" variant="text" onClick={resetKey}>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  AudioLines,
   Bot,
   CalendarDays,
   ClipboardList,
@@ -37,6 +38,7 @@ const items: NavItem[] = [
   { label: '포인트·예산', icon: Coins },
   { label: '설문 응답 집계', icon: ClipboardList },
   { label: 'AI 에이전트', icon: Bot },
+  { label: '음성 지원', icon: AudioLines, href: '/voice' },
   { label: '성과 리포트', icon: FileText },
   { label: '감사 로그', icon: ScrollText },
 ];

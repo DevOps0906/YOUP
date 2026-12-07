@@ -46,12 +46,16 @@ pnpm --filter @youp/console dev
 | 승인함 | `/approvals` | `src/app/(main)/approvals/page.tsx` → `features/console-approvals/ApprovalsBoard.tsx` | [11](../../docs/specs/11-console-approvals.md) · [07](../../docs/specs/07-checkin.md) |
 | 모바일 승인함 | `/m/approvals` | `src/app/m/approvals/page.tsx` (같은 `ApprovalsBoard`의 `compact`) | [11](../../docs/specs/11-console-approvals.md) |
 | 현장 QR 화면 | `/kiosk/qr?site=<uuid>` | `src/app/kiosk/qr/page.tsx` → `features/checkin/KioskQr.tsx` | [07](../../docs/specs/07-checkin.md) |
+| 음성 지원 | `/voice` | `src/app/(main)/voice/page.tsx` → `features/voice/VoiceOverview.tsx` (단계 V0~V2 · 정책 · 지표 자리 · 위기 연결(읽기 전용) · 동의 문구 듣기) | [13](../../docs/specs/13-voice.md) · UI 명세 6-5 |
+| 키오스크 음성 안내 | `/kiosk/qr?site=` 하단 | `@youp/ui`의 `ListenButton`(`size="lg"`, 높이 56) — 탭할 때만 한 번 읽음 | [13](../../docs/specs/13-voice.md) · UI 명세 6-3 |
 | 테스트 로그인 | `/login` | `src/app/login/page.tsx` → `features/auth/OperatorLogin.tsx` | 01(임시판) |
 | 준비 중 | `/soon` | 사이드바의 나머지 7개 메뉴(행사·미션 ~ 감사 로그) | [11](../../docs/specs/11-console-approvals.md) · [12](../../docs/specs/12-reports-audit.md) |
 
 - `src/lib/api.ts`: api 클라이언트 + `useApi` 훅(키 단위 재요청, 주기 갱신, 결정 후 `notifyDataChanged()`로 사이드바 배지·목록 갱신).
 - 현황은 30초마다 다시 불러온다. 오늘 인증 수가 늘면 ‘방금 +N’ 배지를 5초 보인다. Realtime 구독은 Supabase 도입 후.
 - 승인·반려·적립·유지는 모두 확인 단계를 한 번 거친다. 결정은 api → DB 함수(`decide_proposal`·`decide_hold`)가 감사 로그에 남긴다.
+
+음성(V0)은 `@youp/ui`의 `ListenButton`(내부 `useSpeech`)이 브라우저 `speechSynthesis`로만 읽는다(서버 전송·녹음 없음, 말 빠르기 기본 0.95). 읽는 문장은 `src/lib/speechTransform.ts`(`toSpeechText`·`splitForSpeech`)를 `transform`으로 넘겨 바꾸고, 누를 때만 읽으며(자동·반복 재생 없음) 화면을 떠나면 멈춘다. 미지원 브라우저에서는 버튼을 숨긴다. `/voice`의 지표는 서버 데이터가 생기는 V1 전까지 ‘—’와 빈 상태만 보인다(가짜 숫자 없음).
 
 ## 키오스크(현장 QR) 사용법
 
@@ -71,4 +75,5 @@ pnpm --filter @youp/console dev
 | 승인함 | 처리된 제안(승인됨·반려됨) 카드는 목록에서 빠지고 상단 안내 문장으로만 알림(api가 `status=pending`만 돌려줌) |
 | 모바일 승인함 | 시안의 LinkCard 없음. 같은 `ApprovalsBoard`를 카드형(`compact`)으로 |
 | 현장 QR | StatTile(오늘 인증 수)·InviteCard 없음 — 키오스크용 집계 계약이 없음 |
+| 음성 지원 · 키오스크 음성 안내 | 시안 아트보드(‘Console-Voice’, ‘Kiosk-Voice’) 전 구현 — UI 명세 6장이 정본. V0은 공용 `ListenButton`만 씀(‘읽는 중’ 글자 aria-live 포함). VoiceStatus·MicButton은 V1·V2에서 |
 | 사이드바 | 범위 밖 7개 메뉴는 `/soon` ‘준비 중’ 페이지로 연결. ≤767px에서는 위로 쌓이는 가로 줄바꿈 목록 |
