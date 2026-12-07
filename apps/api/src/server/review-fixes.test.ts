@@ -42,9 +42,10 @@ describe('운영자 역할', () => {
     expect(await codeOf(requireOperator(fakeDb([{ org_id: ORG, role: 'viewer' }]), USER, { roles: DECIDER_ROLES }))).toBe('FORBIDDEN');
   });
 
-  it('읽기는 viewer도 허용, 소속 없으면 403', async () => {
+  it('읽기는 viewer도 허용, 소속 없으면 403, DB에 없는 사용자(예전 토큰)는 401', async () => {
     expect((await requireOperator(fakeDb([{ org_id: ORG, role: 'viewer' }]), USER)).role).toBe('viewer');
-    expect(await codeOf(requireOperator(fakeDb([]), USER))).toBe('FORBIDDEN');
+    expect(await codeOf(requireOperator(fakeDb([], [{ '?column?': 1 }]), USER))).toBe('FORBIDDEN');
+    expect(await codeOf(requireOperator(fakeDb([], []), USER))).toBe('UNAUTHORIZED');
   });
 
   it('다른 기관의 보류·제안 결정은 404이고 DB 함수를 부르지 않는다', async () => {
@@ -64,10 +65,11 @@ describe('운영자 역할', () => {
 });
 
 describe('탈퇴 사용자', () => {
-  it('deleted_at 있으면 401, 없거나 프로필이 아직 없으면 통과', async () => {
+  it('deleted_at 있으면 401, 없거나 프로필이 아직 없으면 통과, auth.users에 없으면(예전 토큰) 401', async () => {
     expect(await codeOf(assertNotDeleted(fakeDb([{ deleted: true }]), USER))).toBe('UNAUTHORIZED');
+    // 프로필이 없어도 left join이라 deleted=false 행이 나온다
     expect(await codeOf(assertNotDeleted(fakeDb([{ deleted: false }]), USER))).toBe('resolved');
-    expect(await codeOf(assertNotDeleted(fakeDb([]), USER))).toBe('resolved');
+    expect(await codeOf(assertNotDeleted(fakeDb([]), USER))).toBe('UNAUTHORIZED');
   });
 });
 
