@@ -1,0 +1,54 @@
+# YOUP 입구 — Supabase 공식 Kong 라우팅(/auth/v1 · /rest/v1 · /realtime/v1)을 Caddy로 옮긴 것
+# 외부:  {$SITE_ADDRESS}  (로컬 :80 · 운영 도메인 → HTTPS 자동)
+# 내부:  :8000 (api·ai-worker가 SUPABASE_URL로 쓴다. 포트 공개 안 함)
+
+(routes) {
+	encode zstd gzip
+	header -Server
+
+	# Supabase Auth (소셜 로그인)
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999
+	}
+
+	# PostgREST — 앱·콘솔 읽기 (RLS)
+	handle_path /rest/v1/* {
+		reverse_proxy rest:3000
+	}
+
+	# Realtime — 스키마 문서 공개 차단
+	handle /realtime/v1/api/openapi* {
+		respond 404
+	}
+	handle_path /realtime/v1/api/* {
+		rewrite * /api{uri}
+		reverse_proxy realtime:4000 {
+			header_up Host realtime-dev.realtime
+		}
+	}
+	# Realtime — 웹소켓 (/realtime/v1/* → /socket/*). 테넌트는 Host 첫 이름(realtime-dev)
+	handle_path /realtime/v1/* {
+		rewrite * /socket{uri}
+		reverse_proxy realtime:4000 {
+			header_up Host realtime-dev.realtime
+		}
+	}
+
+	# YOUP API (Next.js Route Handlers)
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	# 기관 콘솔 웹 (정적 빌드)
+	handle {
+		reverse_proxy dashboard-web:8080
+	}
+}
+
+{$SITE_ADDRESS::80} {
+	import routes
+}
+
+:8000 {
+	import routes
+}

@@ -1,0 +1,30 @@
+{
+  "_doc": "NOMAD 모듈 기록 — nomad-os module 이 관리. 커밋해 두면 같은 버전을 받는다.",
+  "modules": {
+    "docker": {
+      "type": "docker",
+      "title": "Docker — 컨테이너 실행 템플릿",
+      "version": "0.1.0",
+      "source": "https://github.com/DevOps0906/nomad-docker-module.git",
+      "ref": "master",
+      "commit": "b37a64c80b9a43f2b76a073d142bb450272ef3c5",
+      "install_to": "infra/docker",
+      "license": "Proprietary",
+      "requires": [],
+      "installed": "2026-12-07T00:31:24+00:00",
+      "files": {
+        "README.md": "72f467eaff2f7e0904326d080be1e26d03c7edf159072249f0259f5381079ca1",
+        "SECURITY.md": "399e1a98ef04791a9ec7f48bde7a20b777144612e32b42d7f4e282e94fbc13b7",
+        "compose.yml": "151fb31f0cd448cef5c492b521ddae18ce2668e5eecf3a0c3a4b2a0d21deb6e4",
+        ".env.example": "98d6ef8b9abc62191a78a8876f31361895e10f00b90a5b7de752f65a1dda49f7",
+        "services/api/Dockerfile": "8116a49f0a862db25f050fb6db52042164f48d8632e19f5d7345fb2a44286f3a",
+        "services/api/Dockerfile.dockerignore": "8ceff5bc4be8b65bdfe39e5a5a381e93a15c132ea484e1cbe040675c06408177",
+        "services/worker/Dockerfile": "5e2e80e4d43b1b63b479c46da9b334a5bf001147b01a40c38e61ac4f56083bc5",
+        "services/worker/Dockerfile.dockerignore": "8ceff5bc4be8b65bdfe39e5a5a381e93a15c132ea484e1cbe040675c06408177",
+        "services/ocr-paddle/Dockerfile": "1b15c5127e0e71d92418d744b66551881637ec0fc38bd8890c615d1e86f915d3",
+        "services/ocr-paddle/Dockerfile.dockerignore": "8ceff5bc4be8b65bdfe39e5a5a381e93a15c132ea484e1cbe040675c06408177",
+        "services/clamav/clamd.conf": "d05b42bc7ee25d4a67ec72f8d147648e05ec0ccf3cce748d7e8cc0f2ae62579f"
+      }
+    }
+  }
+}

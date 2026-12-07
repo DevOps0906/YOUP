@@ -1,0 +1,18 @@
+# 기관 콘솔 정적 파일 서버 (컨테이너 안 :8080). 외부 공개·HTTPS는 입구 caddy가 맡는다.
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+	header -Server
+	# 정적 빌드는 경로마다 .html 파일을 만든다. 동적 경로 대신 ?id= 쿼리(결정 0003)
+	try_files {path} {path}.html {path}/index.html
+	file_server
+	handle_errors 404 {
+		rewrite * /404.html
+		file_server
+	}
+}

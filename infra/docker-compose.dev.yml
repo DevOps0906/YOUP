@@ -1,0 +1,15 @@
+# 로컬 개발 덮어쓰기 — 포트를 이 컴퓨터(127.0.0.1)에만 연다.
+#   docker compose --env-file env/.env -f docker-compose.yml -f docker-compose.dev.yml up -d
+# 앱(apps/youth)·콘솔(apps/console)은 pnpm dev로 따로 띄우고 http://localhost:8000 을 Supabase URL로 쓴다.
+
+services:
+  caddy:
+    environment:
+      SITE_ADDRESS: ":80"
+    ports: !override
+      - "127.0.0.1:${HTTP_PORT:-8000}:80"
+
+  db:
+    networks: [data, egress]                    # 포트 공개에는 내부 전용이 아닌 네트워크가 필요하다
+    ports:
+      - "127.0.0.1:${DB_PORT:-54322}:5432"     # psql·pgTAP 테스트용 (로컬만)

@@ -295,6 +295,7 @@
     CA[&quot;caddy&lt;br/&gt;HTTPS 프록시&quot;]:::svc
     API[&quot;api&lt;br/&gt;Next.js 서버&quot;]:::svc
     AU[&quot;auth&lt;br/&gt;소셜 로그인 (Supabase Auth)&quot;]:::svc
+    RS[&quot;rest&lt;br/&gt;읽기 (PostgREST · RLS)&quot;]:::svc
     RT[&quot;realtime&lt;br/&gt;구독&quot;]:::svc
     DB[(&quot;db&lt;br/&gt;Postgres + pgvector&quot;)]:::svc
     AI[&quot;ai-worker&lt;br/&gt;추천·수집·리포트&quot;]:::svc
@@ -313,10 +314,12 @@
   QR --&gt; CA
   CA --&gt; API
   CA --&gt; AU
+  CA --&gt; RS
   CA --&gt; RT
   CA --&gt; DW
   API --&gt; DB
   AU --&gt; DB
+  RS --&gt; DB
   RT --&gt; DB
   AI --&gt; DB
   AI --&gt; P1
@@ -339,6 +342,7 @@
     CA[&quot;caddy&lt;br/&gt;HTTPS 프록시&quot;]:::svc
     API[&quot;api&lt;br/&gt;Next.js 서버&quot;]:::svc
     AU[&quot;auth&lt;br/&gt;소셜 로그인 (Supabase Auth)&quot;]:::svc
+    RS[&quot;rest&lt;br/&gt;읽기 (PostgREST · RLS)&quot;]:::svc
     RT[&quot;realtime&lt;br/&gt;구독&quot;]:::svc
     DB[(&quot;db&lt;br/&gt;Postgres + pgvector&quot;)]:::svc
     AI[&quot;ai-worker&lt;br/&gt;추천·수집·리포트&quot;]:::svc
@@ -357,10 +361,12 @@
   QR --&gt; CA
   CA --&gt; API
   CA --&gt; AU
+  CA --&gt; RS
   CA --&gt; RT
   CA --&gt; DW
   API --&gt; DB
   AU --&gt; DB
+  RS --&gt; DB
   RT --&gt; DB
   AI --&gt; DB
   AI --&gt; P1
