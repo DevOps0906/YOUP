@@ -55,7 +55,8 @@ export async function mockYouthLogin(db: Db, input: MockLoginRequest, secret: st
     isNewUser = (created.rowCount ?? 0) > 0;
     if (isNewUser) {
       const ledger = await db.query<{ lid: string }>(
-        `select award_points($1, $2, 'signup', 'profile', $1::text, 'signup:' || $1::text) as lid`,
+        // $1을 uuid 한 가지로만 추론하게 한다 (uuid·text가 섞이면 42P08)
+        `select award_points($1::uuid, $2, 'signup', 'profile', $1::uuid::text, 'signup:' || $1::uuid::text) as lid`,
         [id, SIGNUP_POINTS],
       );
       // 응답 값은 원장에 실제 들어간 금액

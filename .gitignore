@@ -15,3 +15,4 @@ coverage/
 id_rsa*
 id_ed25519*
 *.tsbuildinfo
+!apps/api/.env.development

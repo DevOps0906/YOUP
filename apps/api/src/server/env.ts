@@ -13,13 +13,35 @@ const EnvSchema = z.object({
   KIOSK_DEVICE_KEYS: z.string().optional(),
   ANON_ID_SECRET: z.string().optional(),
   AUTH_MOCK: z.string().optional(),
+  DB_MODE: z.enum(['memory', 'postgres']).optional(),
 });
 export type Env = z.infer<typeof EnvSchema>;
+
+/** 시연용 메모리 DB: DB_MODE=memory 이고 production이 아닐 때만 */
+export function memoryDbEnabled(env: Pick<Env, 'DB_MODE' | 'NODE_ENV'> = readEnv()): boolean {
+  return env.DB_MODE === 'memory' && env.NODE_ENV !== 'production';
+}
+
+/** 메모리 DB 시연 모드의 기본값 (비밀 아님, 시연 전용). 직접 준 값이 있으면 그 값을 쓴다 */
+const DEMO_DEFAULTS = {
+  AUTH_MOCK: '1',
+  SUPABASE_JWT_SECRET: 'youp-demo-only-jwt-secret-not-for-production',
+  CORS_ORIGINS: 'http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000,http://127.0.0.1:3001',
+  KIOSK_DEVICE_KEYS: 'demo-kiosk',
+} as const;
 
 export function readEnv(source: Record<string, string | undefined> = process.env): Env {
   const parsed = EnvSchema.safeParse(source);
   if (!parsed.success) throw new Error('invalid environment variables');
-  return parsed.data;
+  const env = parsed.data;
+  if (!memoryDbEnabled(env)) return env;
+  return {
+    ...env,
+    AUTH_MOCK: env.AUTH_MOCK ?? DEMO_DEFAULTS.AUTH_MOCK,
+    SUPABASE_JWT_SECRET: env.SUPABASE_JWT_SECRET ?? DEMO_DEFAULTS.SUPABASE_JWT_SECRET,
+    CORS_ORIGINS: env.CORS_ORIGINS ?? DEMO_DEFAULTS.CORS_ORIGINS,
+    KIOSK_DEVICE_KEYS: env.KIOSK_DEVICE_KEYS ?? DEMO_DEFAULTS.KIOSK_DEVICE_KEYS,
+  };
 }
 
 type RequiredKey = 'DATABASE_URL' | 'SUPABASE_JWT_SECRET';

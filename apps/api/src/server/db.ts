@@ -1,5 +1,6 @@
 ﻿import pg from 'pg';
-import { requireEnv } from './env';
+import { memoryDbEnabled, requireEnv } from './env';
+import { memoryDb, memoryTx } from './memory-db';
 
 /**
  * 서버 전용 DB 접근 (service_role 권한에 해당).
@@ -12,7 +13,12 @@ export interface Db {
 
 let pool: pg.Pool | undefined;
 
-export function getPool(): pg.Pool {
+/** 읽기 전용 쿼리용 DB. DB_MODE=memory면 시연용 메모리 DB */
+export function getPool(): Db {
+  return memoryDbEnabled() ? memoryDb : postgresPool();
+}
+
+function postgresPool(): pg.Pool {
   if (!pool) {
     pool = new pg.Pool({ connectionString: requireEnv('DATABASE_URL'), max: 10, idleTimeoutMillis: 30_000 });
     pool.on('error', (err) => console.error('[api] pg pool error', { message: err.message }));
@@ -21,7 +27,8 @@ export function getPool(): pg.Pool {
 }
 
 export async function withTx<T>(fn: (db: Db) => Promise<T>): Promise<T> {
-  const client = await getPool().connect();
+  if (memoryDbEnabled()) return memoryTx(fn);
+  const client = await postgresPool().connect();
   let failure: Error | undefined;
   try {
     await client.query('begin');
