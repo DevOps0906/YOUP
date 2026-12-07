@@ -1,0 +1,100 @@
+# YOUP 컨테이너 — nomad-docker-module 0.1.0 (b37a64c) 개조. Compose Specification (version 키 없음)
+# 이미지 태그 확인일: 2026-12-07. 운영 전 digest 고정(@sha256) 절차는 SECURITY.md "이미지 고정".
+# 시작: (Supabase) → docker compose --profile core up -d   ·   DB만: docker compose --profile db up -d
+# 프로파일: db(개발·테스트용 Postgres 16 + pgvector) · core(api · ai-worker)
+# 원본의 security(ClamAV) · ai-cpu · ai-gpu · fetch(STT·OCR·TEI) 프로파일은 YOUP 범위 밖이라 뺐다(README "원본과 다른 점").
+
+x-hardened: &hardened          # 자체 빌드 이미지(비루트 uid 10001)용 기본값
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+
+x-official: &official          # 공식 이미지용: user 덮어쓰기·cap_drop ALL 금지, no-new-privileges만
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # ---------- db (개발·CI 전용. 운영은 self-hosted Supabase의 db) ----------
+  db:
+    <<: *official
+    profiles: [db]
+    image: pgvector/pgvector:0.8.3-pg16-bookworm       # 확인일 2026-12-07
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 지정 (.env)}
+      POSTGRES_DB: youp
+      TZ: Asia/Seoul
+    ports: ["127.0.0.1:${DB_PORT:-54329}:5432"]          # 로컬 바인딩만
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ../../packages/db:/youp-db:ro                    # 마이그레이션·시드·SQL 테스트 (scripts/db-test.*)
+    networks: [youp-core]
+    deploy: {resources: {limits: {memory: 1G, cpus: "1.0"}}}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d youp"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # ---------- core ----------
+  api:
+    <<: *hardened
+    profiles: [core]
+    build:
+      context: ${REPO_CONTEXT:-../..}                    # 모노레포 루트 (pnpm workspace)
+      dockerfile: infra/docker/services/api/Dockerfile
+    image: youp/api:0.1.0
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]         # 외부 포트는 이것 하나, 앞단 Caddy(TLS)가 프록시
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:-http://host.docker.internal:54321}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}   # ADR 0004: 포인트·인증 DB 함수 호출용 (원본과 다름)
+      QR_SECRET_KEY: ${QR_SECRET_KEY:-}                 # 스팟별 QR 비밀값 파생용, api에만
+      TRANSIT_API_KEY: ${TRANSIT_API_KEY:-}             # 대중교통 경로 API (명세 06)
+      WORKER_URL: http://worker:8001
+      WORKER_INTERNAL_TOKEN: ${WORKER_INTERNAL_TOKEN:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [youp-app, youp-core]
+    deploy: {resources: {limits: {memory: 512M, cpus: "1.0"}}}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  worker:
+    <<: *hardened
+    profiles: [core]
+    build:
+      context: ${REPO_CONTEXT:-../..}
+      dockerfile: infra/docker/services/worker/Dockerfile
+    image: youp/ai-worker:0.1.0
+    # 포트 공개 없음. 내부 HTTP(8001)는 youp-core 안에서만, 서비스 토큰 필수
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:-http://host.docker.internal:54321}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      WORKER_INTERNAL_TOKEN: ${WORKER_INTERNAL_TOKEN:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}         # LLM 키는 worker에만
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}               # 임베딩 1536차원
+      LLM_MONTHLY_BUDGET_KRW: ${LLM_MONTHLY_BUDGET_KRW:-}   # 초과 시 규칙 기반으로 대체 (기획서 9장)
+      TZ: Asia/Seoul                                    # cron 06:00 · 00:10
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [youp-app, youp-core]
+    deploy: {resources: {limits: {memory: 512M, cpus: "1.0"}}}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+networks:
+  youp-core: {internal: true}            # api↔worker↔db 전용. 외부 접근 불가
+  youp-app: {}                           # api·worker 전용 (Supabase·LLM·공공데이터·교통 API 호출)
+
+volumes:
+  db-data:

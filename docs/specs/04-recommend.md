@@ -50,3 +50,11 @@
 - [ ] 터치 44px · 대비 4.5:1 · 키보드 포커스 확인
 - [ ] 포인트·인증이 걸리면 DB 함수 경유, 감사 로그 대상이면 기록 확인
 - [ ] 이 명세와 기획서가 바뀐 내용으로 갱신됨
+
+## 구현 메모 (M2 AI 1차)
+- `GET /api/recommend/why?id=` → `{ event, reason, reasonSource(stored|rules), facts[5], stage{current,event} }`. 근거 5줄(오늘의 방식 · 성향 · 생활 설문 · 최근 4주 · 거리·비용)은 `apps/api/src/server/services/ai.ts`가 DB 값으로 만든 문장. 열람은 `activity_log(why_view)`.
+- `POST /api/recommend/dismiss` `{ eventId, reason: far|not_interested|time|burden }` → `activity_log(dismiss, meta.reason)` 1건(중복 없음) + 오늘 저장된 `recommendations`에서 그 행사 삭제. `candidate_events()`가 다음 추천에서 뺀다.
+- 계약: `@youp/core/contracts/ai` · 클라이언트 `@youp/core/clients/ai`(`createAiApi`). 화면 `/today/why?id=`(`features/recommend-why`). `/today` 카드의 ‘추천 이유’ 링크는 팀장 작업.
+- 워커 `workers/ai/src/jobs/recommend.ts`: 이벤트·취향 임베딩(1536) 갱신 → `candidate_events()` + 오늘의 방식 상한(stage ≤ today_mode) → 점수 = 유사도 + (1-α)·성향 + α·습관(α = min(4주 참여/5, 1)) → 상위 20개를 LLM에 → `validateRecommend`(후보 안 id · 중복 · 금지어 `src/eval/banned.ts` · 이유의 숫자는 그 후보 값만) → 실패·월 상한 초과면 규칙 상위 3개(api 규칙과 같음). 저장은 L0 `recommendations.generate` 1회 감사.
+- LLM 입력에는 이름·ID·동네를 넣지 않는다(오늘의 방식·단계·MBTI·설문 요약·습관 종류만).
+- 골든 셋: `workers/ai/src/eval/golden.json` 30건(추천 14 · 미리보기 10 · 수집 6), `golden.test.ts`가 프롬프트 버전과 함께 확인.

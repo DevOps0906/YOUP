@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  code:
+    name: 코드 검사 (lint · typecheck · test · build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: pnpm 설치 (package.json packageManager 버전)
+        uses: pnpm/action-setup@v6
+
+      - name: Node.js 24 LTS
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: 의존성 설치
+        run: pnpm install --frozen-lockfile
+
+      - name: turbo run lint typecheck test build
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+          TURBO_SCM_HEAD: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            pnpm turbo run lint typecheck test build --affected
+          else
+            pnpm turbo run lint typecheck test build
+          fi
+
+      - name: 빌드 산출물 비밀값 검사
+        run: node .github/scripts/check-secrets.mjs --build
+
+  db:
+    name: DB 마이그레이션 적용 + SQL 테스트
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.3-pg16-bookworm
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-throwaway
+          POSTGRES_DB: youp
+          TZ: Asia/Seoul
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d youp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: ci-throwaway
+      PGDATABASE: youp
+      PGTZ: Asia/Seoul
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+
+      - name: psql 확인
+        run: psql --version
+
+      - name: prelude → 마이그레이션 → 시드 → SQL 테스트
+        shell: bash
+        working-directory: packages/db
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          shopt -s nullglob
+          run() { echo "▶ $1"; psql -q -v ON_ERROR_STOP=1 -f "$1"; }
+
+          migrations=(supabase/migrations/*.sql)
+          if [ ${#migrations[@]} -eq 0 ]; then
+            echo "마이그레이션 파일이 없습니다." >&2
+            exit 1
+          fi
+
+          run tests/test_prelude.sql
+          for f in "${migrations[@]}"; do run "$f"; done
+          run supabase/seed.sql
+          for f in tests/test_*.sql; do
+            [ "$f" = "tests/test_prelude.sql" ] && continue
+            run "$f"
+          done
+          echo "DB 테스트 통과"
+
+  e2e:
+    name: 웹 E2E (Playwright · 메모리 DB)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+
+      - name: pnpm 설치 (package.json packageManager 버전)
+        uses: pnpm/action-setup@v6
+
+      - name: Node.js 24 LTS
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: 의존성 설치
+        run: pnpm install --frozen-lockfile
+
+      # 러너에 설치된 Chrome을 쓴다(channel: 'chrome') — Playwright 브라우저 내려받기 없음
+      - name: Chrome 확인
+        run: google-chrome --version
+
+      # playwright.config.ts의 webServer가 api(DB_MODE=memory)·청년 앱·콘솔 개발 서버를 띄운다
+      - name: E2E 실행
+        run: pnpm e2e
+
+      - name: 실패 시 보고서·추적 파일 올리기
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            e2e/web/playwright-report/
+            e2e/web/test-results/
+          retention-days: 7
+
+  secrets:
+    name: 저장소 비밀값 검사
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+
+      - name: Node.js 24 LTS
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: 비밀값 패턴 검사
+        run: node .github/scripts/check-secrets.mjs
