@@ -9,6 +9,7 @@ import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { ListenButton } from '@/components/ListenButton';
+import { VoiceCommentField } from '@/features/voice/VoiceCommentField';
 import { errorText } from '@/lib/errors';
 import { joinSentences } from '@/lib/speechText';
 import { handleAuthError } from '@/lib/session';
@@ -83,7 +84,10 @@ export function FeedbackScreen() {
         <div role="status" className="mt-6">
           <Hero label="답해 줘서 고마워요" value={`+${formatNumber(result.points)}`} unit="P" caption="다음 추천에 오늘 답을 반영할게요." />
         </div>
-        <Button block className="mt-5" onClick={() => router.push('/')}>
+        <Button block className="mt-5" onClick={() => router.push('/checkin/next')}>
+          다음 걸음 보기
+        </Button>
+        <Button variant="text" block className="mt-2" onClick={() => router.push('/')}>
           홈으로
         </Button>
       </main>
@@ -130,25 +134,34 @@ export function FeedbackScreen() {
           })}
         </div>
 
-        <label htmlFor={commentId} className="mt-5 block text-label font-bold text-ink">
-          한 줄 소감 (선택)
-        </label>
-        <textarea
-          id={commentId}
-          value={comment}
-          onChange={(e) => setComment(e.target.value.slice(0, MAX_COMMENT))}
-          maxLength={MAX_COMMENT}
-          rows={3}
-          aria-describedby={commentHelpId}
-          className="mt-1 w-full rounded-button-app border border-line bg-surface px-4 py-3 text-body text-ink"
-        />
-        <div id={commentHelpId} className="mt-1 flex justify-between gap-3 text-caption font-medium text-sub">
-          <span>소감은 이름 없이 다음 사람의 미리보기에 쓰일 수 있어요.</span>
-          <span className="whitespace-nowrap tabular-nums">
-            {comment.length}/{MAX_COMMENT}
-          </span>
+        <div className="mt-5">
+          <VoiceCommentField
+            label={
+              <label htmlFor={commentId} className="block text-label font-bold text-ink">
+                한 줄 소감 (선택)
+              </label>
+            }
+            help={
+              <div id={commentHelpId} className="mt-1 flex justify-between gap-3 text-caption font-medium text-sub">
+                <span>소감은 이름 없이 다음 사람의 미리보기에 쓰일 수 있어요.</span>
+                <span className="whitespace-nowrap tabular-nums">
+                  {comment.length}/{MAX_COMMENT}
+                </span>
+              </div>
+            }
+            onUse={(text) => setComment(text.slice(0, MAX_COMMENT))}
+          >
+            <textarea
+              id={commentId}
+              value={comment}
+              onChange={(e) => setComment(e.target.value.slice(0, MAX_COMMENT))}
+              maxLength={MAX_COMMENT}
+              rows={3}
+              aria-describedby={commentHelpId}
+              className="mt-1 w-full rounded-button-app border border-line bg-surface px-4 py-3 text-body text-ink"
+            />
+          </VoiceCommentField>
         </div>
-        <p className="mt-1 text-label font-medium text-sub">말로 남기기는 곧 열려요</p>
 
         {error ? (
           <Notice role="alert" className="mt-4">

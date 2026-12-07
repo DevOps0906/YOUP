@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { KioskQrResponse } from '@youp/core';
+import { KioskQrV2Response } from '@youp/core/contracts/checkin-code';
 import { Button, Card, EmptyState, ListenButton, Notice, Spinner } from '@youp/ui';
 import { API_BASE_URL } from '@/lib/api';
 import { speechTransform } from '@/lib/speechTransform';
@@ -23,11 +23,24 @@ class KioskHttpError extends Error {
   }
 }
 
-async function fetchToken(site: string, deviceKey: string, signal: AbortSignal): Promise<KioskQrResponse> {
+async function fetchToken(site: string, deviceKey: string, signal: AbortSignal): Promise<KioskQrV2Response> {
   const url = `${API_BASE_URL.replace(/\/$/, '')}/api/kiosk/qr-token?${new URLSearchParams({ site }).toString()}`;
   const res = await fetch(url, { headers: { accept: 'application/json', 'x-kiosk-key': deviceKey }, cache: 'no-store', signal });
   if (!res.ok) throw new KioskHttpError(res.status);
-  return KioskQrResponse.parse(await res.json());
+  return KioskQrV2Response.parse(await res.json());
+}
+
+const SPOKEN_DIGITS = ['공', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+
+/** 화면 표시: '123456' → '123 456' */
+function displayCode(code: string): string {
+  return `${code.slice(0, 3)} ${code.slice(3)}`;
+}
+
+/** 읽기: 한 자리씩 '일 이 삼, 사 오 육' (toSpeechText가 큰 수로 읽지 않게 앱에서 조립) */
+function spokenCode(code: string): string {
+  const d = [...code].map((c) => SPOKEN_DIGITS[Number(c)] ?? c);
+  return `${d.slice(0, 3).join(' ')}, ${d.slice(3).join(' ')}`;
 }
 
 function KeyForm({ onSave, invalid }: { onSave: (key: string) => void; invalid: boolean }) {
@@ -68,7 +81,7 @@ function KeyForm({ onSave, invalid }: { onSave: (key: string) => void; invalid: 
 function KioskScreen({ site }: { site: string }) {
   const [deviceKey, setDeviceKey] = useState<string | null | undefined>(undefined);
   const [badKey, setBadKey] = useState(false);
-  const [qr, setQr] = useState<KioskQrResponse | null>(null);
+  const [qr, setQr] = useState<KioskQrV2Response | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
   const [now, setNow] = useState(() => Date.now());
   const timer = useRef<number | undefined>(undefined);
@@ -192,6 +205,21 @@ function KioskScreen({ site }: { site: string }) {
       </p>
       <p className="text-body-lg text-sub">YOUP 앱 ‘인증’ 탭에서 이 QR을 비춰 주세요. QR은 1분마다 바뀌어요.</p>
 
+      {qr ? (
+        <section aria-labelledby="site-code-title" className="flex flex-col items-center gap-1">
+          <h2 id="site-code-title" className="text-section font-bold text-sub">
+            현장 코드
+          </h2>
+          <p
+            className="whitespace-nowrap font-extrabold tabular-nums text-hero-lg text-ink"
+            aria-label={`현장 코드 ${[...qr.code].join(' ')}`}
+          >
+            {expired ? '··· ···' : displayCode(qr.code)}
+          </p>
+          <p className="text-body-lg text-sub">위치 확인이 안 되면 앱에 이 숫자를 넣어 주세요.</p>
+        </section>
+      ) : null}
+
       {problem ? (
         <Notice tone="warn" role="status" title={problem === 'offline' ? '인터넷 연결이 끊겼어요' : '새 QR을 받지 못했어요'} className="w-full text-left">
           {problem === 'offline'
@@ -204,7 +232,7 @@ function KioskScreen({ site }: { site: string }) {
         <ListenButton
           size="lg"
           label="음성 안내"
-          text={`휴대폰의 YOUP 앱으로 이 QR을 비춰 주세요. ${qr.label}, ${qr.eventTitle}.`}
+          text={`휴대폰의 YOUP 앱으로 이 QR을 비춰 주세요. ${qr.label}, ${qr.eventTitle}. 위치 확인이 안 되면 앱에 현장 코드를 넣어 주세요. 현장 코드는 ${spokenCode(qr.code)}.`}
           transform={speechTransform}
         />
       ) : null}

@@ -35,6 +35,16 @@
 - 기록 · 문화 다이어리: 기록 0건이면 ‘첫 기록은 QR 인증 후 생겨요’ 빈 상태
 - 단계·사다리 설정: 화면에서 직접 수정 불가. ‘변경 제안하기’만
 
+## 구현 메모
+- `GET /api/next-step`: 마지막 `feedback` 1건 + `profiles.current_stage/suggest_next`로 `candidate_events` 재정렬(부담 낮은 순 → 이동 짧은 순). 방금 다녀온 활동은 빼고 최대 2개.
+  - `hard` → `easier`: max(0, min(현재 단계, 다녀온 활동 단계−1)) 이하 후보
+  - `good` 2회(`suggest_next`) → `step_up`: 같은 단계 1(`main`) + 한 칸 위 1(`alt`)
+  - 그 외(`good` 1회·`so_so`) → `same`, 답 없음 → `none`. 같은 단계가 모자라면 한 칸 아래로만 채운다.
+  - 제목·안내·이유 문장은 코드(`nextStepCopy`·`nextStepReason`), LLM 없음. 화면은 탭 없이 이 결과 하나만, ‘지금은 여기까지’는 홈.
+- `GET /api/diary?month=YYYY-MM`(기본 이번 달): 정상 인증(`checkins.status='ok'`)+소감·AI 요약/태그, 단계별 누적 참여, 그 달 `user_stage_history`. 전체 0건이면 ‘첫 기록은 QR 인증 후 생겨요’.
+- `GET /api/admin/ladder`(운영자): 단계 설명 초안·규칙은 api 상수(`LADDER_STAGES`·`LADDER_RULES`), 포인트는 `point_rules`(stage0~3), 단계별 인원은 기관 소속 청년 `k_anon`(5명 미만 null). 화면은 읽기 전용, ‘변경 제안하기’는 안내만(제안 작성 미구현).
+- 단계 설명 문구와 규칙 상수는 기관 확정 후 `packages/core/src/domain/stages.ts`로 옮길 것.
+
 ## 테스트
 - SQL: good→good → suggest_next
 - SQL: hard → 단계 -1 (0이면 유지)

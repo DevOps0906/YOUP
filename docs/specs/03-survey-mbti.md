@@ -55,3 +55,13 @@
 - [ ] 터치 44px · 대비 4.5:1 · 키보드 포커스 확인
 - [ ] 포인트·인증이 걸리면 DB 함수 경유, 감사 로그 대상이면 기록 확인
 - [ ] 이 명세와 기획서가 바뀐 내용으로 갱신됨
+
+## 구현 메모
+- 계약 `@youp/core/contracts/survey` · 클라이언트 `@youp/core/clients/survey` · 서비스 `apps/api/src/server/services/survey.ts`.
+- `GET /api/survey/:code`(문항 + 이번 기간 내 답 + 완료 여부) · `PUT /api/survey/:code`(`life`·`status_check`만, `{ answers: { 문항: 값 | null }, toggles?, complete? }`, null = 건너뜀 → 응답 행 삭제) · `PUT /api/mbti`(`{source:'test', answers}` 또는 `{source:'manual', type}`) · `GET /api/admin/surveys`.
+- 포인트는 `complete_survey()`만 쌓고, 응답의 `awarded`는 이번에 실제로 쌓인 원장 금액(이미 받았으면 0).
+- 채점: 축마다 3문항, 2개 이상 고른 쪽(`scoreMbti`, 4096가지 조합 단위 테스트). 직접 입력은 `axis_scores = {}`.
+- 생활 설문 → `user_preferences`(`lifePreferences`): 건너뜀은 `max_travel`·`time_slot`·`weekday_pref` = `any`, 나머지는 null(조건 없음). 예산 `more` = null. 기후동행카드는 토글(`toggles: ['climate_card']`)로 받아 `has_climate_card`에 둔다.
+- 상태 체크는 3문항을 모두 골라야 완료. 화면은 점수·판정 없이 고마움·포인트만 보여 준다.
+- 콘솔 집계: 집계 뷰 + `k_anon` 개수만, 5명 미만·응답 없음은 모두 ‘—’(0과 1~4를 구분하지 않음).
+- 수용 기준 1~5는 `services/survey.integration.test.ts`(메모리 DB, 실제 DB 함수)로 확인. 시연 응답은 `apps/api/demo/seed-demo-survey.sql`.

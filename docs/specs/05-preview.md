@@ -46,3 +46,10 @@
 - [ ] 터치 44px · 대비 4.5:1 · 키보드 포커스 확인
 - [ ] 포인트·인증이 걸리면 DB 함수 경유, 감사 로그 대상이면 기록 확인
 - [ ] 이 명세와 기획서가 바뀐 내용으로 갱신됨
+
+## 구현 메모 (M2 AI 1차)
+- 콘솔 미리보기 수정은 Supabase 직접 대신 `PATCH /api/admin/events/:id/preview`(admin·manager) → 4문항 글만 바꾸고 `status='edited'`·`edited_by`·`edited_at`, 근거·원문 값은 그대로. 감사 `preview.edit`(L2, 바뀐 항목 이름). 다른 기관 행사는 404.
+- `GET /api/admin/events`: 기관 행사(승인 대기 먼저) + 원문(`event_sources`, 읽기 전용) + 미리보기(초안 포함) + 부담도 루브릭 + 수정률(`previewStats`). 화면 `/events`(`features/events`).
+- 수집 `workers/ai/src/jobs/collect.ts`: 지금은 `fixtures/notices.json` 3건. 일시·장소·비용·신청·정원은 코드 정규식(`jobs/notice.ts`), LLM(소형)은 제목·종류·분류만. `content_hash`(공백·줄바꿈 정규화 sha256)가 같으면 건너뜀. 원문 저장 L1 → 행사 `pending_approval` → `agent_proposals(event_publish, L2)`. 부담도 루브릭(말할 일·인원·시간·신청 0~2)과 단계·기본 포인트(`point_rules.stageN`)는 코드.
+- 미리보기 `jobs/preview.ts`(상위 모델): 원문 있고 미리보기 없는 행사 → 4문항 + 원문 인용. 인용이 원문에 없거나 원문에 없는 숫자를 쓰면 규칙 초안으로 대체. 저장은 `status='draft'`(청년 앱에 안 보임). 게시된 행사면 `preview_publish`(L2) 제안.
+- 승인 후 실행: 워커 `executeApproved`가 approved 제안을 실행(`event_publish` → 행사 게시 + 초안 승인, `preview_publish` → 초안 승인) 후 `executed`/`failed` + 감사.

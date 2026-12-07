@@ -490,10 +490,25 @@ erDiagram
 | `DELETE /api/account` | 탈퇴 | `profiles.deleted_at` | [01](specs/01-auth.md) |
 | `POST /api/admin/proposals/:id` | 승인 · 반려 | `decide_proposal` | [11](specs/11-console-approvals.md) |
 | `POST /api/admin/holds/:id` | 보류 적립 · 유지 | `decide_hold` | [11](specs/11-console-approvals.md) |
-| `GET /api/admin/report.pdf` | 월간 리포트 PDF | 집계 뷰 | [12](specs/12-reports-audit.md) |
-| `GET /api/admin/audit.csv` | 감사 로그 내보내기 | `audit_log` | [12](specs/12-reports-audit.md) |
+| `GET /api/admin/reports?month=` | 월간 리포트 (PDF는 콘솔 화면의 ‘인쇄 · PDF로 저장’) | 집계 뷰 | [12](specs/12-reports-audit.md) |
+| `GET /api/admin/audit` · `GET /api/admin/audit/export` | 감사 로그 (50행 페이지) · CSV 내보내기 | `audit_log` | [12](specs/12-reports-audit.md) |
 
-요청·응답 규칙은 `packages/core/src/contracts`의 zod 스키마 하나로 앱·콘솔·api가 함께 씁니다.
+**구현하며 추가·바뀐 경로 (2026-12-07)**
+
+| 경로 | 하는 일 | 명세 |
+| --- | --- | --- |
+| `GET /api/auth/config` · `POST /api/auth/mock/{login,operator}` | 테스트용 mock 로그인 (`AUTH_MOCK=1`, 운영 금지) — 실계정 연결 시 교체 | [01](specs/01-auth.md) |
+| `GET /api/me` · `GET /api/me/points` · `GET /api/me/attendance?month=` · `GET /api/events` | MVP 동안 앱 읽기도 api 경유 (Supabase 도입 후 RLS 직접 읽기로) | 02·07·08·10 |
+| `GET·PATCH /api/profile` | 관심·오늘의 방식 (Supabase 직접 갱신 대신) | [02](specs/02-home.md) |
+| `GET /api/survey/:code` · `GET /api/applications` · `GET /api/diary` | 설문 문항·내 답 · 내 신청 · 다이어리 | 03·06·09 |
+| `POST /api/recommend/dismiss` | ‘맞지 않아요’ → `activity_log(dismiss)` | [04](specs/04-recommend.md) |
+| `POST /api/checkin/code` · `GET /api/checkin/sites?eventId=` | 현장 6자리 코드 인증 (ADR 0008) · 코드 인증용 스팟 목록 | [07](specs/07-checkin.md) |
+| `GET /api/points/holds/:id` | 적립 확인 중 상세 | [07](specs/07-checkin.md) |
+| `GET /api/coupons/mine` | 내 쿠폰 | [10](specs/10-points-coupons.md) |
+| `GET /api/admin/{overview,holds,proposals,surveys,ladder,events,agents,points}` · `PATCH /api/admin/events/:id/preview` | 콘솔 화면 데이터 (집계·익명) · 미리보기 수정 | 11·12 |
+| `POST /api/voice/transcribe` | 음성 소감 받아쓰기 (multipart `audio`·`consent=1`, 음성 미보관) | [13](specs/13-voice.md) |
+
+요청·응답 규칙은 `packages/core/src/contracts`의 zod 스키마로 앱·콘솔·api가 함께 씁니다. 기능별 계약·클라이언트는 `contracts/<기능>.ts` · `clients/<기능>.ts`.
 
 ---
 

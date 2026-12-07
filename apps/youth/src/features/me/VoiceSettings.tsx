@@ -2,10 +2,12 @@
 
 import { Card, Notice, Segmented, ToggleSwitch, useSpeech } from '@youp/ui';
 import type { SegmentedOption } from '@youp/ui';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { ListenButton } from '@/components/ListenButton';
 import { setVoiceSettings, useVoiceSettings } from '@/lib/speech';
 import type { VoiceRate } from '@/lib/speech';
+import { grantVoiceConsent, revokeVoiceConsent, useVoiceConsent } from '@/features/voice/consent';
+import { VoiceConsentSheet } from '@/features/voice/VoiceConsentSheet';
 
 const RATE_OPTIONS: ReadonlyArray<SegmentedOption<VoiceRate>> = [
   { value: 'slow', label: '천천히' },
@@ -21,6 +23,9 @@ export function VoiceSettings() {
   const { supported } = useSpeech();
   const titleId = useId();
   const toggleLabelId = useId();
+  const consentLabelId = useId();
+  const voiceConsent = useVoiceConsent();
+  const [askConsent, setAskConsent] = useState(false);
 
   return (
     <Card as="section" aria-labelledby={titleId} className="mt-6">
@@ -61,6 +66,27 @@ export function VoiceSettings() {
       <p className="mt-3 text-label font-medium text-sub">
         듣기는 이 기기 안에서만 읽어요. 소리를 서버로 보내거나 녹음하지 않아요.
       </p>
+      <div className="mt-4 flex min-h-11 items-center justify-between gap-3 border-t border-divider pt-3">
+        <span id={consentLabelId} className="text-body font-bold text-ink">
+          음성 소감 동의
+        </span>
+        <ToggleSwitch
+          checked={voiceConsent}
+          onChange={(on) => (on ? setAskConsent(true) : revokeVoiceConsent())}
+          aria-labelledby={consentLabelId}
+        />
+      </div>
+      <p className="mt-0.5 text-caption font-medium text-sub">
+        소감을 말로 남길 때만 소리를 글로 바꿔요. 소리는 글로 바꾼 뒤 바로 지워요. 끄면 다음에 다시 물어봐요.
+      </p>
+      <VoiceConsentSheet
+        open={askConsent}
+        onAgree={() => {
+          grantVoiceConsent();
+          setAskConsent(false);
+        }}
+        onClose={() => setAskConsent(false)}
+      />
     </Card>
   );
 }

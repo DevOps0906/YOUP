@@ -1,7 +1,7 @@
 'use client';
 
 import type { IScannerControls } from '@zxing/browser';
-import type { ErrorCode } from '@youp/core';
+import type { CheckinResponse, ErrorCode } from '@youp/core';
 import { errorMessages, parseQrPayload } from '@youp/core';
 import { Button, Card, Notice, Spinner, TopBar, buttonClassName, cx } from '@youp/ui';
 import { MapPin } from 'lucide-react';
@@ -11,15 +11,24 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ListenButton } from '@/components/ListenButton';
 import { api } from '@/lib/api';
+import { checkinApi } from '@/lib/api-checkin';
 import { joinSentences } from '@/lib/speechText';
 import { getDeviceId } from '@/lib/device';
-import { errorCode } from '@/lib/errors';
+import { errorCode, errorText } from '@/lib/errors';
 import { handleAuthError } from '@/lib/session';
+import { CodeForm } from './CodeForm';
 import { isLocationFailure, locate } from './location';
 import type { Coords } from './location';
 
 type FailReason = ErrorCode | 'LOCATION_DENIED' | 'LOCATION_UNAVAILABLE';
-type Phase = { kind: 'scan' } | { kind: 'manual' } | { kind: 'submitting' } | { kind: 'failed'; reason: FailReason };
+type Phase =
+  | { kind: 'scan' }
+  | { kind: 'manual' }
+  | { kind: 'code' }
+  | { kind: 'submitting' }
+  | { kind: 'failed'; reason: FailReason };
+/** 코드 화면에 그대로 남겨 안내하는 오류 (나머지는 실패 안내 화면으로) */
+const CODE_INLINE_ERRORS: readonly ErrorCode[] = ['CODE_INVALID', 'RATE_LIMITED', 'BAD_REQUEST', 'QR_EXPIRED'];
 type LocationState = 'pending' | 'ok' | 'denied' | 'unavailable';
 type CameraState = 'starting' | 'on' | 'blocked';
 
@@ -34,12 +43,12 @@ const FAIL_TITLES: Partial<Record<FailReason, string>> = {
 };
 
 function failMessage(reason: FailReason): string {
-  if (reason === 'LOCATION_DENIED') return '설정에서 위치 권한을 허용한 뒤 다시 시도해 주세요. 위치는 행사장 근처인지 확인할 때만 써요.';
-  if (reason === 'LOCATION_UNAVAILABLE') return '위치를 잡는 데 시간이 걸리고 있어요. 밖이나 창가에서 다시 시도해 주세요.';
+  if (reason === 'LOCATION_DENIED') return '설정에서 위치 권한을 허용한 뒤 다시 시도해 주세요. 위치는 행사장 근처인지 확인할 때만 써요. 현장 화면의 6자리 숫자로도 인증할 수 있어요.';
+  if (reason === 'LOCATION_UNAVAILABLE') return '위치를 잡는 데 시간이 걸리고 있어요. 창가에서 다시 시도하거나 현장 화면의 6자리 숫자로 인증해 주세요.';
   return errorMessages[reason];
 }
 
-/** QR 인증. 성공하면 버튼 없이 출석 도장 화면으로 자동 이동한다. */
+/** QR 인증. 성공하면 버튼 없이 출석 도장 화면으로 자동 이동한다. 위치 확인이 안 되면 현장 6자리 코드로도 인증한다. */
 export function CheckinScreen() {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>({ kind: 'scan' });
@@ -48,6 +57,8 @@ export function CheckinScreen() {
   const [scanKey, setScanKey] = useState(0);
   const coordsRef = useRef<Coords | null>(null);
   const busyRef = useRef(false);
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [codeError, setCodeError] = useState<{ text: string; key: number } | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const refreshLocation = useCallback(async (): Promise<Coords> => {
@@ -66,6 +77,16 @@ export function CheckinScreen() {
   useEffect(() => {
     refreshLocation().catch(() => undefined);
   }, [refreshLocation]);
+
+  const goAttendance = useCallback(
+    (res: CheckinResponse) => {
+      const query = new URLSearchParams({ checkin: res.checkinId, title: res.eventTitle });
+      if (res.status === 'held') query.set('held', '1');
+      else query.set('points', String(res.points));
+      router.replace(`/checkin/attendance?${query.toString()}`);
+    },
+    [router],
+  );
 
   const submit = useCallback(
     async (text: string) => {
@@ -88,10 +109,7 @@ export function CheckinScreen() {
           }
         }
         const res = await api.checkin({ ...qr, lat: coords.lat, lng: coords.lng, deviceId: getDeviceId() });
-        const query = new URLSearchParams({ checkin: res.checkinId, title: res.eventTitle });
-        if (res.status === 'held') query.set('held', '1');
-        else query.set('points', String(res.points));
-        router.replace(`/checkin/attendance?${query.toString()}`);
+        goAttendance(res);
       } catch (err) {
         if (handleAuthError(err)) return;
         setPhase({ kind: 'failed', reason: errorCode(err) ?? 'INTERNAL' });
@@ -99,7 +117,27 @@ export function CheckinScreen() {
         busyRef.current = false;
       }
     },
-    [refreshLocation, router],
+    [refreshLocation, goAttendance],
+  );
+
+  const submitCode = useCallback(
+    async (site: string, code: string) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setCodeBusy(true);
+      try {
+        goAttendance(await checkinApi.checkinCode({ site, code, deviceId: getDeviceId() }));
+      } catch (err) {
+        if (handleAuthError(err)) return;
+        const ec = errorCode(err);
+        if (ec && CODE_INLINE_ERRORS.includes(ec)) setCodeError({ text: errorText(err), key: Date.now() });
+        else setPhase({ kind: 'failed', reason: ec ?? 'INTERNAL' });
+      } finally {
+        busyRef.current = false;
+        setCodeBusy(false);
+      }
+    },
+    [goAttendance],
   );
 
   const submitRef = useRef(submit);
@@ -144,6 +182,10 @@ export function CheckinScreen() {
     setScanKey((k) => k + 1);
   };
   const openManual = () => setPhase({ kind: 'manual' });
+  const openCode = () => {
+    setCodeError(null);
+    setPhase({ kind: 'code' });
+  };
 
   const showManual = phase.kind === 'manual' || (scanning && camera === 'blocked');
 
@@ -153,10 +195,16 @@ export function CheckinScreen() {
       <h2 className="mt-3 text-title font-extrabold text-ink">입구의 QR을 비춰 주세요</h2>
       <p className="mt-1 text-body font-medium text-sub">1분마다 바뀌는 QR과 위치로 참여를 확인해요.</p>
 
-      <LocationBadge state={location} onRetry={() => refreshLocation().catch(() => undefined)} />
+      <LocationBadge
+        state={location}
+        onRetry={() => refreshLocation().catch(() => undefined)}
+        onCode={phase.kind === 'code' ? undefined : openCode}
+      />
 
       {phase.kind === 'failed' ? (
-        <FailurePanel reason={phase.reason} onRescan={rescan} onManual={openManual} />
+        <FailurePanel reason={phase.reason} onRescan={rescan} onManual={openManual} onCode={openCode} />
+      ) : phase.kind === 'code' ? (
+        <CodeForm busy={codeBusy} error={codeError} onSubmit={(site, code) => void submitCode(site, code)} onCancel={rescan} />
       ) : showManual ? (
         <>
           {camera === 'blocked' ? (
@@ -196,7 +244,7 @@ export function CheckinScreen() {
   );
 }
 
-function LocationBadge({ state, onRetry }: { state: LocationState; onRetry: () => void }) {
+function LocationBadge({ state, onRetry, onCode }: { state: LocationState; onRetry: () => void; onCode?: () => void }) {
   const text = {
     pending: '위치 확인 중',
     ok: '위치 확인됨',
@@ -220,12 +268,28 @@ function LocationBadge({ state, onRetry }: { state: LocationState; onRetry: () =
           다시 확인
         </button>
       ) : null}
+      {(state === 'denied' || state === 'unavailable') && onCode ? (
+        <button type="button" onClick={onCode} className="inline-flex min-h-11 items-center px-2 text-label font-bold text-primary">
+          현장 코드로 인증
+        </button>
+      ) : null}
     </div>
   );
 }
 
-function FailurePanel({ reason, onRescan, onManual }: { reason: FailReason; onRescan: () => void; onManual: () => void }) {
+function FailurePanel({
+  reason,
+  onRescan,
+  onManual,
+  onCode,
+}: {
+  reason: FailReason;
+  onRescan: () => void;
+  onManual: () => void;
+  onCode: () => void;
+}) {
   const offerManual = reason === 'OUT_OF_RANGE' || reason === 'QR_INVALID' || reason === 'LOCATION_UNAVAILABLE';
+  const offerCode = reason === 'OUT_OF_RANGE' || reason === 'LOCATION_DENIED' || reason === 'LOCATION_UNAVAILABLE';
   const title = FAIL_TITLES[reason] ?? '인증하지 못했어요';
   const message = failMessage(reason);
   return (
@@ -244,8 +308,13 @@ function FailurePanel({ reason, onRescan, onManual }: { reason: FailReason; onRe
           다시 비추기
         </Button>
       )}
+      {offerCode ? (
+        <Button variant="outline" block className="mt-2" onClick={onCode}>
+          현장 코드로 인증
+        </Button>
+      ) : null}
       {offerManual ? (
-        <Button variant="outline" block className="mt-2" onClick={onManual}>
+        <Button variant={offerCode ? 'text' : 'outline'} block className="mt-2" onClick={onManual}>
           QR 내용 직접 입력
         </Button>
       ) : null}

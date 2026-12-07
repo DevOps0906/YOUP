@@ -63,8 +63,16 @@ export function TodayScreen() {
           <ListenButton label="오늘의 할 일 듣기" className="mt-3" text={() => todaySpeech(data)} />
           <ul className="mt-4 flex flex-col gap-3">
             {sortItems(data).map((item, i) => (
-                <EventCard key={item.event.id} event={item.event} reason={item.reason} emphasis={i === 0} />
-              ))}
+              <li key={item.event.id} className="list-none">
+                <EventCard as="div" event={item.event} reason={item.reason} emphasis={i === 0} />
+                <Link
+                  href={`/today/why?id=${encodeURIComponent(item.event.id)}`}
+                  className="mt-1 inline-flex min-h-11 items-center px-1 text-label font-bold text-primary"
+                >
+                  추천 이유 보기
+                </Link>
+              </li>
+            ))}
           </ul>
         </>
       )}

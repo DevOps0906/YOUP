@@ -74,8 +74,13 @@ export function PreviewScreen() {
         )}
       </main>
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface">
-        <div className="mx-auto max-w-app px-5 py-3">
-          <Link href="/checkin" className={buttonClassName({ block: true })}>
+        <div className="mx-auto flex max-w-app gap-2 px-5 py-3">
+          {id ? (
+            <Link href={`/event/cost?id=${encodeURIComponent(id)}`} className={buttonClassName({ variant: 'outline', className: 'flex-1' })}>
+              가는 길 · 신청
+            </Link>
+          ) : null}
+          <Link href="/checkin" className={buttonClassName({ className: 'flex-1' })}>
             인증하러 가기
           </Link>
         </div>

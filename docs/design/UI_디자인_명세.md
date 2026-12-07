@@ -359,6 +359,7 @@
 | 다시 말해 주세요 | MicOff | 잘 못 들었어요 | `warn-soft` 바탕 · `warn` 글자 | 없음 |
 | 사람에게 연결 (V2) | HeartHandshake | 함께 이야기할 사람 | `surface` · 2px `primary` 테두리 | 없음 |
 
+- 시트·모달의 뒤 배경은 토큰 색에 투명도만 더해 쓴다(예: `backdrop:bg-ink/40`). 새 색을 만들지 않는다.
 - `prefers-reduced-motion`이면 맥동·점 애니메이션 없이 글자로만 표시합니다. 그래서 MicButton은 늘 VoiceStatus와 함께 둡니다(눌림 상태를 글자로 알림).
 - 상태 글자는 `aria-live="polite"`. 스크린리더가 켜져 있어도 ‘듣기’는 그대로 동작합니다(겹침은 사용자가 고름).
 

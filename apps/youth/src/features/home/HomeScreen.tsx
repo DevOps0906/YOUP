@@ -7,12 +7,20 @@ import Link from 'next/link';
 import { EventCard } from '@/components/EventCard';
 import { ApiErrorState, LoadingCards } from '@/components/StatusViews';
 import { api } from '@/lib/api';
+import { surveyApi } from '@/lib/api-survey';
 import { useApi } from '@/lib/useApi';
+import { HomePrefs } from './HomePrefs';
+import { MbtiBanner } from './MbtiBanner';
+import { SurveyLinks } from './SurveyLinks';
 
-/** 첫 화면. 오늘 인증 여부(checkedInToday)로 참여 전/후 상태만 바뀐다. */
+/**
+ * 첫 화면. 오늘 인증 여부(checkedInToday)로 참여 전/후 상태만 바뀐다.
+ * 참여 전: 관심·오늘의 방식·MBTI 배너(끝냈으면 숨김). 참여 후: 잔액 링크, 배너 없음.
+ */
 export function HomeScreen() {
   const me = useApi(() => api.me(), []);
   const rec = useApi(() => api.recommend(), []);
+  const prefs = useApi(() => surveyApi.profile(), []);
 
   return (
     <main className="px-5 pt-6">
@@ -56,6 +64,22 @@ export function HomeScreen() {
             오늘은 어떻게 즐기고 싶나요?
           </h1>
           <p className="mt-1 text-body font-medium text-sub">부담 없는 것부터 하나만 골라 봐요.</p>
+          {prefs.loading ? (
+            <div aria-busy="true" className="mt-6 flex flex-col gap-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton shape="card" />
+            </div>
+          ) : prefs.data ? (
+            <>
+              <HomePrefs initial={prefs.data} />
+              {!prefs.data.surveys.mbti ? <MbtiBanner /> : null}
+              <SurveyLinks surveys={prefs.data.surveys} />
+            </>
+          ) : (
+            <Link href="/today" className={buttonClassName({ block: true, className: 'mt-5' })}>
+              첫걸음 추천 받기
+            </Link>
+          )}
         </section>
       )}
 
@@ -86,11 +110,6 @@ export function HomeScreen() {
             </ul>
           )}
         </div>
-        {me.data && !me.data.checkedInToday ? (
-          <Link href="/today" className={buttonClassName({ block: true, className: 'mt-5' })}>
-            첫걸음 추천 받기
-          </Link>
-        ) : null}
       </section>
     </main>
   );

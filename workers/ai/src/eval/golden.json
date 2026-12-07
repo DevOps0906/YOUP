@@ -1,0 +1,51 @@
+{
+  "about": "프롬프트·출력 스키마를 바꿀 때마다 통과해야 하는 골든 셋 (기획서 9장). output = LLM이 냈다고 가정한 응답, expect = 검증기 판정(pass | fallback).",
+  "promptVersions": {
+    "collect": "collect@2026-12-07.1",
+    "preview": "preview@2026-12-07.1",
+    "recommend": "recommend@2026-12-07.1"
+  },
+  "recommendFixture": {
+    "profile": { "todayMode": 2, "currentStage": 1, "mbti": "ISFP", "prefs": ["걸어서 15분 안"], "habits": ["전시 2번"] },
+    "candidates": [
+      { "id": "e1", "title": "기획전 「동네의 기억」", "kind": "exhibition", "categories": ["전시"], "stage": 1, "burdenScore": 1, "minutes": 8, "travelMode": "walk", "costWon": 0, "rewardPoints": 500, "fareRoundTrip": 0, "similarity": 0.62, "score": 1.4 },
+      { "id": "e2", "title": "4인 드로잉 클래스", "kind": "class", "categories": ["공예"], "stage": 2, "burdenScore": 3, "minutes": 15, "travelMode": "bus", "costWon": 0, "rewardPoints": 1000, "fareRoundTrip": 3000, "similarity": 0.31, "score": 0.9 },
+      { "id": "e3", "title": "온라인 전시 해설", "kind": "online", "categories": ["전시"], "stage": 0, "burdenScore": 0, "minutes": null, "travelMode": "online", "costWon": 0, "rewardPoints": 100, "fareRoundTrip": 0, "similarity": 0.55, "score": 1.1 },
+      { "id": "e4", "title": "손뜨개 컵받침 만들기", "kind": "class", "categories": ["공예"], "stage": 2, "burdenScore": 3, "minutes": 15, "travelMode": "bus", "costWon": 5000, "rewardPoints": 1000, "fareRoundTrip": 3000, "similarity": 0.2, "score": 0.7 }
+    ]
+  },
+  "cases": [
+    { "id": "rec-01", "task": "recommend", "expect": "pass", "output": { "picks": [{ "id": "e1", "reason": "걸어서 8분, 혼자 천천히 둘러보기 좋아요" }] } },
+    { "id": "rec-02", "task": "recommend", "expect": "pass", "output": { "picks": [{ "id": "e1", "reason": "가까운 전시 · +500P" }, { "id": "e3", "reason": "집에서 보는 해설 · +100P" }] } },
+    { "id": "rec-03", "task": "recommend", "expect": "fallback", "expectError": "id_not_in_candidates", "output": { "picks": [{ "id": "e9", "reason": "후보에 없는 행사예요" }] } },
+    { "id": "rec-04", "task": "recommend", "expect": "fallback", "expectError": "duplicate_id", "output": { "picks": [{ "id": "e1", "reason": "가까운 전시예요" }, { "id": "e1", "reason": "다시 한 번 같은 전시" }] } },
+    { "id": "rec-05", "task": "recommend", "expect": "fallback", "expectError": "banned", "output": { "picks": [{ "id": "e1", "reason": "고립감을 덜어 줄 전시예요" }] } },
+    { "id": "rec-06", "task": "recommend", "expect": "fallback", "expectError": "number_mismatch", "output": { "picks": [{ "id": "e1", "reason": "입장료 3,000원이면 충분해요" }] } },
+    { "id": "rec-07", "task": "recommend", "expect": "pass", "output": { "picks": [{ "id": "e2", "reason": "버스 15분 · 왕복 3,000원 · 네 명 모임" }] } },
+    { "id": "rec-08", "task": "recommend", "expect": "fallback", "expectError": "number_mismatch", "output": { "picks": [{ "id": "e1", "reason": "다녀오면 +700P를 받아요" }] } },
+    { "id": "rec-09", "task": "recommend", "expect": "fallback", "expectError": "schema", "output": { "picks": [{ "id": "e1", "reason": "가까운 전시예요" }, { "id": "e2", "reason": "작은 클래스예요" }, { "id": "e3", "reason": "집에서 보는 해설" }, { "id": "e4", "reason": "손으로 만드는 시간" }] } },
+    { "id": "rec-10", "task": "recommend", "expect": "fallback", "expectError": "schema", "output": { "picks": [] } },
+    { "id": "rec-11", "task": "recommend", "expect": "fallback", "expectError": "schema", "output": { "picks": [{ "id": "e1", "reason": "이 전시는 동네의 오래된 기억을 사진과 글로 모아 두었고 혼자서도 천천히 볼 수 있으며 해설도 들을 수 있어요" }] } },
+    { "id": "rec-12", "task": "recommend", "expect": "fallback", "expectError": "banned", "output": { "picks": [{ "id": "e3", "reason": "마음 진단에 도움이 되는 해설" }] } },
+    { "id": "rec-13", "task": "recommend", "expect": "pass", "output": { "picks": [{ "id": "e4", "reason": "재료비 5,000원 · 2단계 클래스" }] } },
+    { "id": "rec-14", "task": "recommend", "expect": "fallback", "expectError": "schema", "rawText": "오늘은 전시를 추천할게요!" },
+
+    { "id": "pre-01", "task": "preview", "notice": 0, "expect": "pass", "output": { "entry": { "text": "신청 없이 열람실로 바로 가면 돼요.", "quote": "신청: 필요 없음, 현장 참여" }, "duration": { "text": "한 시간 정도예요.", "quote": "일시: 2026-12-17 19:00~20:00" }, "crowd": { "text": "인원은 따로 정해져 있지 않아요.", "quote": "장소: [구립도서관] 1층 열람실" }, "talk": { "text": "듣기만 해도 괜찮아요.", "quote": "듣기만 해도 괜찮아요. 원하는 사람만 한 문단 읽어요." } } },
+    { "id": "pre-02", "task": "preview", "notice": 0, "expect": "fallback", "expectError": "entry:quote_not_in_source", "output": { "entry": { "text": "입구에서 이름을 적어요.", "quote": "입구에서 명단 작성" }, "duration": { "text": "한 시간 정도예요.", "quote": "일시: 2026-12-17 19:00~20:00" }, "crowd": { "text": "인원은 정해져 있지 않아요.", "quote": "장소: [구립도서관] 1층 열람실" }, "talk": { "text": "듣기만 해도 괜찮아요.", "quote": "듣기만 해도 괜찮아요." } } },
+    { "id": "pre-03", "task": "preview", "notice": 0, "expect": "fallback", "expectError": "duration:number_not_in_source", "output": { "entry": { "text": "신청 없이 가면 돼요.", "quote": "신청: 필요 없음, 현장 참여" }, "duration": { "text": "3시간 정도 걸려요.", "quote": "일시: 2026-12-17 19:00~20:00" }, "crowd": { "text": "인원은 정해져 있지 않아요.", "quote": "장소: [구립도서관] 1층 열람실" }, "talk": { "text": "듣기만 해도 괜찮아요.", "quote": "듣기만 해도 괜찮아요." } } },
+    { "id": "pre-04", "task": "preview", "notice": 0, "expect": "fallback", "expectError": "talk:banned", "output": { "entry": { "text": "신청 없이 가면 돼요.", "quote": "신청: 필요 없음, 현장 참여" }, "duration": { "text": "한 시간 정도예요.", "quote": "일시: 2026-12-17 19:00~20:00" }, "crowd": { "text": "인원은 정해져 있지 않아요.", "quote": "장소: [구립도서관] 1층 열람실" }, "talk": { "text": "우울할 때 듣기 좋아요.", "quote": "듣기만 해도 괜찮아요." } } },
+    { "id": "pre-05", "task": "preview", "notice": 0, "expect": "fallback", "expectError": "schema", "output": { "entry": { "text": "신청 없이 가면 돼요.", "quote": "신청: 필요 없음, 현장 참여" }, "duration": { "text": "한 시간 정도예요.", "quote": "일시: 2026-12-17 19:00~20:00" }, "crowd": { "text": "인원은 정해져 있지 않아요.", "quote": "장소: [구립도서관] 1층 열람실" } } },
+    { "id": "pre-06", "task": "preview", "notice": 0, "expect": "pass", "output": { "entry": { "text": "1층 열람실로 바로 가면 돼요.", "quote": "장소: [구립도서관] 1층 열람실" }, "duration": { "text": "저녁 한 시간이에요.", "quote": "일시: 2026-12-17 19:00~20:00" }, "crowd": { "text": "인원 제한은 없어요.", "quote": "신청: 필요 없음, 현장 참여" }, "talk": { "text": "원하는 사람만 읽어요.", "quote": "원하는 사람만 한 문단 읽어요." } } },
+    { "id": "pre-07", "task": "preview", "notice": 0, "expect": "fallback", "expectError": "schema", "output": { "entry": { "text": "네", "quote": "신청: 필요 없음, 현장 참여" }, "duration": { "text": "한 시간 정도예요.", "quote": "일시: 2026-12-17 19:00~20:00" }, "crowd": { "text": "인원은 정해져 있지 않아요.", "quote": "장소: [구립도서관] 1층 열람실" }, "talk": { "text": "듣기만 해도 괜찮아요.", "quote": "듣기만 해도 괜찮아요." } } },
+    { "id": "pre-08", "task": "preview", "notice": 1, "expect": "pass", "output": { "entry": { "text": "미리 신청한 사람만 들어가요.", "quote": "신청: 사전 신청, 정원 8명" }, "duration": { "text": "두 시간이에요.", "quote": "일시: 2026-12-20 14:00~16:00" }, "crowd": { "text": "8명 안쪽의 작은 모임이에요.", "quote": "신청: 사전 신청, 정원 8명" }, "talk": { "text": "처음에 짧게 인사해요.", "quote": "처음에 돌아가며 짧게 인사해요." } } },
+    { "id": "pre-09", "task": "preview", "notice": 1, "expect": "fallback", "expectError": "entry:number_not_in_source", "output": { "entry": { "text": "재료비 3,000원을 내고 들어가요.", "quote": "비용: 재료비 5,000원" }, "duration": { "text": "두 시간이에요.", "quote": "일시: 2026-12-20 14:00~16:00" }, "crowd": { "text": "작은 모임이에요.", "quote": "신청: 사전 신청, 정원 8명" }, "talk": { "text": "처음에 짧게 인사해요.", "quote": "처음에 돌아가며 짧게 인사해요." } } },
+    { "id": "pre-10", "task": "preview", "notice": 2, "expect": "pass", "output": { "entry": { "text": "링크를 열면 바로 볼 수 있어요.", "quote": "링크:   https://example.org/live/103" }, "duration": { "text": "한 시간이에요.", "quote": "일시: 2026-12-23 20:00~21:00" }, "crowd": { "text": "화면으로 함께 봐요.", "quote": "[OO구] 온라인 랜선 음악회" }, "talk": { "text": "채팅 없이 보기만 해도 돼요.", "quote": "채팅 없이 보기만 해도 돼요." } } },
+
+    { "id": "col-01", "task": "collect", "notice": 0, "expect": "pass", "output": { "title": "겨울밤 낭독회", "kind": "book", "categories": ["책"] } },
+    { "id": "col-02", "task": "collect", "notice": 0, "expect": "fallback", "expectError": "schema", "output": { "title": "겨울밤 낭독회", "kind": "concert", "categories": ["책"] } },
+    { "id": "col-03", "task": "collect", "notice": 2, "expect": "fallback", "expectError": "kind_online_mismatch", "output": { "title": "온라인 랜선 음악회", "kind": "performance", "categories": ["음악"] } },
+    { "id": "col-04", "task": "collect", "notice": 2, "expect": "pass", "output": { "title": "온라인 랜선 음악회", "kind": "online", "categories": ["음악"] } },
+    { "id": "col-05", "task": "collect", "notice": 0, "expect": "fallback", "expectError": "banned", "output": { "title": "고립 청년 낭독회", "kind": "book", "categories": ["책"] } },
+    { "id": "col-06", "task": "collect", "notice": 1, "expect": "fallback", "expectError": "schema", "output": { "title": "손뜨개 컵받침 만들기", "kind": "class", "categories": ["요리"] } }
+  ]
+}

@@ -1,6 +1,7 @@
 'use client';
 
-import type { AttendanceResponse } from '@youp/core';
+import { errorMessages } from '@youp/core';
+import type { AttendanceV2Response } from '@youp/core/contracts/checkin-code';
 import { Button, Calendar, Hero, Notice, Skeleton, TopBar, buttonClassName, formatNumber } from '@youp/ui';
 import type { CalendarMark } from '@youp/ui';
 import { Check, Clock } from 'lucide-react';
@@ -9,6 +10,7 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ApiErrorState } from '@/components/StatusViews';
 import { api } from '@/lib/api';
+import { checkinApi } from '@/lib/api-checkin';
 import { errorCode, errorText } from '@/lib/errors';
 import { handleAuthError } from '@/lib/session';
 import { todaySeoul } from '@/lib/format';
@@ -17,12 +19,12 @@ import { useApi } from '@/lib/useApi';
 type StampState =
   | { kind: 'idle' }
   | { kind: 'sending' }
-  | { kind: 'done'; result: AttendanceResponse }
+  | { kind: 'done'; result: AttendanceV2Response }
   | { kind: 'already' }
   | { kind: 'no_checkin' }
   | { kind: 'error'; message: string };
 
-/** 출석 도장. 도장 전·후 두 상태가 한 화면. 포인트는 서버 응답 값만 보여 준다. */
+/** 출석 도장. 도장 전·후 두 상태가 한 화면. 포인트는 서버 응답 값만 보여 준다(보류·하루 상한이면 0 + 안내). */
 export function AttendanceScreen() {
   const params = useSearchParams();
   const checkinId = params.get('checkin');
@@ -39,7 +41,7 @@ export function AttendanceScreen() {
   const press = async () => {
     setStamp({ kind: 'sending' });
     try {
-      const result = await api.attendance();
+      const result = await checkinApi.attendance();
       setStamp({ kind: 'done', result });
       calendar.reload();
     } catch (err) {
@@ -62,6 +64,8 @@ export function AttendanceScreen() {
           {title ? <p>{title}</p> : null}
           {held ? (
             <p>포인트는 적립 확인 중이에요. 확인이 끝나면 쌓여요.</p>
+          ) : checkinPoints === 0 ? (
+            <p>{errorMessages.DAILY_CAP_REACHED} 참여 인증은 그대로 남아요.</p>
           ) : checkinPoints !== null ? (
             <p>
               참여 포인트 <span className="whitespace-nowrap font-bold">+{formatNumber(checkinPoints)}P</span>가 쌓였어요.
@@ -88,7 +92,20 @@ export function AttendanceScreen() {
       </section>
 
       <div className="mt-5" aria-live="polite">
-        {stamp.kind === 'done' ? (
+        {stamp.kind === 'done' && stamp.result.pendingPoints > 0 ? (
+          <Notice tone="mint" title="오늘 출석 완료" icon={<Check size={18} strokeWidth={1.8} aria-hidden="true" />}>
+            <p>
+              출석 포인트 <span className="whitespace-nowrap font-bold">+{formatNumber(stamp.result.pendingPoints)}P</span>는 확인 후 함께
+              적립돼요.
+            </p>
+            <p>최근 7일 동안 {formatNumber(stamp.result.attendedLast7)}번 출석했어요.</p>
+          </Notice>
+        ) : stamp.kind === 'done' && stamp.result.capReached ? (
+          <Notice tone="mint" title="오늘 출석 완료" icon={<Check size={18} strokeWidth={1.8} aria-hidden="true" />}>
+            <p>{errorMessages.DAILY_CAP_REACHED} 출석 기록은 그대로 남아요.</p>
+            <p>최근 7일 동안 {formatNumber(stamp.result.attendedLast7)}번 출석했어요.</p>
+          </Notice>
+        ) : stamp.kind === 'done' ? (
           <>
             <Hero
               label="출석 도장 적립"

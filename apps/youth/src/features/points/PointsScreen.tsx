@@ -53,18 +53,29 @@ export function PointsScreen() {
               <p className="mt-0.5 text-caption font-medium text-sub">확인이 끝나면 잔액에 더해져요. 보통 며칠 안에 끝나요.</p>
               <ul className="mt-2">
                 {held.map((h) => (
-                  <LedgerRow
-                    key={h.id}
-                    date={formatShortDate(h.createdAt)}
-                    title="참여 인증"
-                    amount={h.amount}
-                    pending
-                    pendingLabel="확인 중"
-                  />
+                  <li key={h.id} className="list-none">
+                    <Link href={`/me/points/hold?id=${encodeURIComponent(h.id)}`} className="block rounded-button-app hover:bg-bg-app">
+                      <LedgerRow
+                        as="div"
+                        date={formatShortDate(h.createdAt)}
+                        title="참여 인증 · 자세히"
+                        amount={h.amount}
+                        pending
+                        pendingLabel="확인 중"
+                      />
+                    </Link>
+                  </li>
                 ))}
               </ul>
             </section>
           ) : null}
+
+          <Link
+            href="/me/coupons"
+            className={buttonClassName({ variant: 'outline', block: true, className: 'mt-4' })}
+          >
+            포인트로 쿠폰 교환하기
+          </Link>
 
           <section aria-labelledby="ledger-title" className="mt-6">
             <h2 id="ledger-title" className="text-section font-extrabold text-ink">

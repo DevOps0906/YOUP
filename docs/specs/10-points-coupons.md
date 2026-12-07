@@ -38,6 +38,16 @@
 - 쿠폰 패스: 시안의 ‘직원 확인’ 버튼은 상점 PIN 4자리 입력 시트로 구현 (청년이 혼자 처리 못 하게)
 - 포인트·예산: 청년 ID는 해시 앞 4자리만 (U-3F2A)
 
+## 구현 메모
+- 계약 `@youp/core/contracts/rewards` · 클라이언트 `@youp/core/clients/rewards`(`createRewardsApi`). api 서비스 `apps/api/src/server/services/rewards.ts`, PIN `apps/api/src/server/pin.ts`.
+- `GET /api/coupons/nearby`: 활성 쿠폰 + 활성 상점(내 기관). 내 최근 정상 인증 좌표(없으면 스팟 좌표) → 상점 장소 직선거리 순, 좌표가 없으면 상점 이름순. `shortfall`(모자란 포인트)은 서버가 계산한다.
+- `POST /api/redeem` {couponId} → `redeem_coupon()` 그대로(잔액 부족 `INSUFFICIENT_POINTS`, 쿠폰 없음 `COUPON_UNAVAILABLE`). 감사 로그 `coupon.redeem`(대상 = 발급 건, 청년 ID 없음).
+- `GET /api/coupons/mine` · `POST /api/coupons/:id/use` {pin 4자리}: 본인 발급 건만(아니면 404), 사용·만료·PIN 미설정은 `COUPON_UNAVAILABLE`.
+- PIN: `scrypt$<솔트 hex>$<해시 hex>`(N=16384, 32바이트)를 `partners.pin_hash`에, 검증은 `timingSafeEqual`. 상점별 연속 5회 실패 → `pin_locked_until` = 10분 뒤(명세 ‘예외’ 값), 실패 횟수·잠금은 같은 트랜잭션에서 커밋한 뒤 오류(`PIN_INVALID`/`PIN_LOCKED`)로 돌려준다. 실패는 감사 로그 `coupon.pin_failed`(L1), 사용은 `coupon.use`.
+- 화면: `/me/coupons`(첫 카드만 강조 · 부족하면 버튼 비활성 + “NP가 더 있으면…” · 교환 전 한 번 확인) → `/me/coupons/pass?id=`(쿠폰 번호 · 기한 · ‘상점에서 확인받기’ → 직원 PIN 시트).
+- 시연(메모리 DB): `apps/api/demo/seed-demo-rewards.sql` — 상점 PIN `1234`, 500P 음료 쿠폰 · 1,500P 서점 쿠폰 추가.
+- 남은 것: `redeem_coupon`의 멱등 키가 발급 번호라 같은 요청을 두 번 보내면 두 장이 발급된다(화면은 버튼을 막음). DB 함수에 요청 키를 받는 변경은 새 마이그레이션으로.
+
 ## 테스트
 - SQL: 잔액 부족·상한·이중 적립
 - 단위: PIN 잠금

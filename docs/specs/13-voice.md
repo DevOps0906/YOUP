@@ -69,3 +69,10 @@ S2S(Speech-to-Speech) 모델은 쓰지 않는다. 받아쓴 글이 남아야 검
 - [ ] 터치 44px · 대비 4.5:1 · 키보드 · 스크린리더 충돌 없음(읽는 중 `aria-live`)
 - [ ] 음성 원본 미보관 확인(V1~), 비용 상한 확인(V2)
 - [ ] 이 명세와 기획서 갱신
+
+## 구현 메모
+- (V1) 계약 `packages/core/src/contracts/voice.ts`(`VOICE_LIMITS` 60초·2MB·분당 5회·200자, mime webm·ogg·mp4·wav) · 클라이언트 `packages/core/src/clients/voice.ts`(`createVoiceApi`). multipart 필드: `audio` · `durationSec` · `consent=1`. 응답 `{ text, durationSec, provider: 'openai' | 'mock', masked }`.
+- (V1) api `apps/api/src/app/api/voice/transcribe/route.ts`: 로그인(requireYouth) → 사용자별 메모리 토큰 버킷(RATE_LIMITED) → `consent=1` 없으면 CONSENT_REQUIRED → 크기·mime·파일 머리·길이 확인(AUDIO_TOO_LONG·AUDIO_INVALID, WAV는 머리에서 길이 계산) → STT → 공백 정리·200자 → 가리기(`maskPersonalInfo`: 주민번호·전화·이메일 → `[가림]`). 음성은 `Uint8Array`로 메모리에서만 다루고 임시 파일을 만들지 않는다. 로그는 공급자·바이트·길이·ms·글자 수·가림 여부만.
+- (V1) STT `apps/api/src/server/stt/`: `openai`(`OPENAI_API_KEY`, 모델 `OPENAI_STT_MODEL` 기본 `whisper-1`, language ko, 20초 제한) · `mock`(키 없음 또는 `STT_PROVIDER=mock`, 길이별 예문). production에서 mock이면 UNAVAILABLE. 토큰 버킷은 서버 1대 기준(여러 대면 대마다 따로 센다).
+- (V1) 앱 `apps/youth/src/features/voice/`: `VoiceCommentField`(소감 입력란 오른쪽 MicButton sm + VoiceStatus listening→thinking→idle/retry + 고정 문구) · `useRecorder`(MediaRecorder `audio/webm;codecs=opus` 우선, 60초 자동 종료, 끝나면 마이크 해제) · `TranscriptReview`(입력란 채우기만, 보내기는 기존 ‘남기기’) · `VoiceConsentSheet`(첫 1회, localStorage `youp.youth.voiceConsent`) · `/me` 음성 설정에 ‘음성 소감 동의’ 토글(끄면 철회). 보안 컨텍스트가 아니거나 MediaRecorder가 없으면 마이크를 숨긴다. mock 응답이면 ‘테스트 받아쓰기’ 표시.
+- (V1) 테스트: `apps/api/src/server/services/voice.test.ts`(가리기·제한·토큰 버킷) · `stt/stt.test.ts`(공급자 선택·운영 mock 금지·키 로그 없음) · `app/api/voice/transcribe/route.test.ts`(mock 응답·동의·형식·길이·분당 5회·로그에 글/음성 없음).

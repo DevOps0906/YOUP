@@ -46,8 +46,7 @@ export interface PgErrorContext {
 
 /**
  * DB 함수가 던진 오류 → ErrorCode. 모르는 오류는 null(→ INTERNAL).
- * plpgsql `raise exception`의 기본 SQLSTATE가 P0001이라서
- * P0001은 메시지까지 확인해야 한다('daily cap reached'만 상한).
+ * 0002부터 P0001은 하루 상한 전용이다. 0001만 적용된 DB와도 맞도록 P0001은 메시지도 확인한다.
  */
 export function mapPgError(err: unknown, ctx: PgErrorContext = {}): ErrorCode | null {
   if (typeof err !== 'object' || err === null) return null;
@@ -64,6 +63,19 @@ export function mapPgError(err: unknown, ctx: PgErrorContext = {}): ErrorCode | 
       return 'OUT_OF_RANGE';
     case 'P0005':
       return 'NO_CHECKIN_TODAY';
+    // 0002 (ADR 0008): 오류마다 SQLSTATE를 나눴다
+    case 'P0006':
+      return 'EVENT_NOT_OPEN';
+    case 'P0007':
+      return 'QR_INVALID';
+    case 'P0008':
+      return 'NOT_FOUND';
+    case 'P0009':
+      return 'COUPON_UNAVAILABLE';
+    case 'P0010':
+      return 'FORBIDDEN';
+    case 'P0011':
+      return 'CODE_INVALID';
     case '23505':
       return ctx.uniqueViolation ?? null;
     case '23503':

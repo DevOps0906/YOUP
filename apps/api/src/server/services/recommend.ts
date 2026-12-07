@@ -20,8 +20,9 @@ interface CandidateRow extends EventRow {
  * 없으면 candidate_events() 결과를 규칙으로 정렬(rules). 규칙 결과는 저장하지 않는다.
  */
 export async function getRecommendations(db: Db, userId: string): Promise<RecommendResponse> {
-  const profile = await db.query<{ current_stage: number; today: string }>(
-    `select current_stage, seoul_today()::text as today from profiles where id = $1 and deleted_at is null`,
+  // 명세 02 수용 기준 2: 오늘의 방식(0~3)이 추천 후보 단계의 상한
+  const profile = await db.query<{ current_stage: number; today: string; today_mode: number }>(
+    `select current_stage, today_mode, seoul_today()::text as today from profiles where id = $1 and deleted_at is null`,
     [userId],
   );
   const me = profile.rows[0];
@@ -30,10 +31,10 @@ export async function getRecommendations(db: Db, userId: string): Promise<Recomm
   const stored = await db.query<StoredRow>(
     `select r.rank, r.reason, ${EVENT_COLUMNS}
        from recommendations r join ${EVENT_FROM} on e.id = r.event_id
-      where r.user_id = $1 and r.rec_date = seoul_today() and e.status = 'published'
+      where r.user_id = $1 and r.rec_date = seoul_today() and e.status = 'published' and e.stage <= $2
       order by r.rank
       limit 3`,
-    [userId],
+    [userId, me.today_mode],
   );
   if (stored.rows.length > 0) {
     return {
@@ -48,7 +49,8 @@ export async function getRecommendations(db: Db, userId: string): Promise<Recomm
        from candidate_events($1) c
        join ${EVENT_FROM} on e.id = c.event_id
        join profiles pr on pr.id = $1
-       left join travel_estimates te on te.venue_id = e.venue_id and te.neighborhood_id = pr.neighborhood_id`,
+       left join travel_estimates te on te.venue_id = e.venue_id and te.neighborhood_id = pr.neighborhood_id
+      where c.stage <= pr.today_mode`,
     [userId],
   );
   let rows = cands.rows;
