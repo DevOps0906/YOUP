@@ -3,6 +3,7 @@
 | 번호 | 제목 | 웨이브 | 선행 | 위험도 | 담당 | 상태 |
 |---|---|---|---|---|---|---|
 | task-001 | 프로젝트 생성 · 토큰 | W1 | — | 낮음 | builder | 대기 |
+| task-002 | 로컬 Docker 기동 · 마이그레이션 Postgres 17 검증 (`infra/README.md` 검증 상태 ⏳ 해소) | W1 | task-001 | 보통 | builder | 대기 |
 
 상태: 대기 / 진행 / 완료 / 보류 · 위험도 → 워커 model: 낮음 haiku · 보통 sonnet · 높음 opus
 

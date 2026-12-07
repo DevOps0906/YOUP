@@ -8,7 +8,7 @@
 | 이 기획서 | `docs/YOUP_개발기획서.md` |
 | UI 디자인 명세 (시안 기준) | [`docs/design/UI_디자인_명세.md`](design/UI_디자인_명세.md) |
 | 기능 명세 12개 | `docs/specs/01~12-*.md` (5장) |
-| 결정 기록 6개 | `docs/decisions/0001~0006-*.md` |
+| 결정 기록 7개 | `docs/decisions/0001~0007-*.md` |
 | 다이어그램 원본 9개 | `docs/diagrams/*.mmd` · [순서도 페이지](https://claude.ai/artifact/RcqEhK7qN7GHaXsqcW3KvK) |
 | DB | `packages/db/supabase/migrations/0001_init.sql` · `seed.sql` · `tests/` |
 | 시안 | [청년 앱 25화면](https://claude.ai/artifact/PgB6FNTymF51QxACWKJBdB) · [기관 콘솔 11화면](https://claude.ai/artifact/82yyUMYhPciBp3Stzxunvt) |
@@ -40,6 +40,7 @@
 | 정적 빌드 | 앱·콘솔은 `output: 'export'`, 동적 값은 쿼리 경로 | [0003](decisions/0003-static-export-query-routes.md) |
 | 포인트는 DB 함수로만 | 적립·인증·쿠폰은 service_role DB 함수, 읽기는 RLS 직접 | [0004](decisions/0004-points-in-db-functions.md) |
 | UI는 시안 기준 | 토큰·컴포넌트·화면 구성은 시안 값 그대로 | [0006](decisions/0006-ui-follows-design.md) |
+| 실행 구성 | Supabase 공식 이미지 + Caddy 입구 하나, `infra/docker-compose.yml` | [0007](decisions/0007-docker-compose.md) |
 
 ### 2-1. 기술 기준 (2026-12-07 확인)
 
@@ -51,8 +52,8 @@
 | 스타일 · 컴포넌트 | Tailwind CSS · shadcn/ui · lucide-react | 시안 토큰을 preset으로 |
 | 앱 감싸기 | Capacitor 8 | v7 지원 종료(12월 8일). iOS는 Swift Package Manager (CocoaPods 중앙 저장소 읽기 전용) |
 | 데스크톱 감싸기 | Tauri 2.12 | 9주 차부터, 자동 업데이트·서명 |
-| DB · 인증 · 실시간 | self-hosted Supabase (Postgres 16 + pgvector, Auth, Realtime) | |
-| 서버 실행 | Docker Compose 7컨테이너 + Caddy | |
+| DB · 인증 · 실시간 | self-hosted Supabase (Postgres 17 + pgvector, Auth, PostgREST, Realtime) | 공식 이미지는 15·17만 → [0007](decisions/0007-docker-compose.md) |
+| 서버 실행 | Docker Compose 8서비스(caddy 포함) + 일회성 migrate | `infra/README.md` · [0007](decisions/0007-docker-compose.md) |
 | AI | Claude API · OpenAI API (임베딩 1536차원) · LangChain은 필요할 때만 | 구조화 출력 + 코드 검증 |
 | 테스트 | Vitest · Playwright · Maestro · pgTAP | |
 | 감시 | Sentry · Turborepo/컨테이너 로그 | |
@@ -113,7 +114,7 @@ youp/
 │  ├─ YOUP_개발기획서.md         # 이 문서
 │  ├─ design/UI_디자인_명세.md
 │  ├─ specs/01~12-*.md
-│  ├─ decisions/0001~0006-*.md
+│  ├─ decisions/0001~0007-*.md
 │  └─ diagrams/*.mmd
 ├─ e2e/{web,mobile}/             # Playwright · Maestro
 ├─ .github/                      # workflows · CODEOWNERS · PR 템플릿
@@ -293,6 +294,7 @@ flowchart LR
     CA["caddy<br/>HTTPS 프록시"]:::svc
     API["api<br/>Next.js 서버"]:::svc
     AU["auth<br/>소셜 로그인 (Supabase Auth)"]:::svc
+    RS["rest<br/>읽기 (PostgREST · RLS)"]:::svc
     RT["realtime<br/>구독"]:::svc
     DB[("db<br/>Postgres + pgvector")]:::svc
     AI["ai-worker<br/>추천·수집·리포트"]:::svc
@@ -311,10 +313,12 @@ flowchart LR
   QR --> CA
   CA --> API
   CA --> AU
+  CA --> RS
   CA --> RT
   CA --> DW
   API --> DB
   AU --> DB
+  RS --> DB
   RT --> DB
   AI --> DB
   AI --> P1

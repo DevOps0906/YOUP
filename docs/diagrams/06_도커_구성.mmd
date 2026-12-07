@@ -13,6 +13,7 @@ flowchart LR
     CA["caddy<br/>HTTPS 프록시"]:::svc
     API["api<br/>Next.js 서버"]:::svc
     AU["auth<br/>소셜 로그인 (Supabase Auth)"]:::svc
+    RS["rest<br/>읽기 (PostgREST · RLS)"]:::svc
     RT["realtime<br/>구독"]:::svc
     DB[("db<br/>Postgres + pgvector")]:::svc
     AI["ai-worker<br/>추천·수집·리포트"]:::svc
@@ -31,10 +32,12 @@ flowchart LR
   QR --> CA
   CA --> API
   CA --> AU
+  CA --> RS
   CA --> RT
   CA --> DW
   API --> DB
   AU --> DB
+  RS --> DB
   RT --> DB
   AI --> DB
   AI --> P1

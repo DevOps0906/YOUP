@@ -1,0 +1,256 @@
+# YOUP 실행 구성 — Compose Specification (version 키 없음)
+# 기준: docs/YOUP_개발기획서.md 6장 · docs/decisions/0007-docker-compose.md
+# 이미지 태그 확인일: 2026-12-07 (Supabase 공식 self-hosting compose 커밋 9140cc7 기준)
+#
+# 실행 (infra/ 에서):
+#   sh scripts/generate-keys.sh                                   # env/.env 생성 (처음 한 번)
+#   docker compose --env-file env/.env -f docker-compose.yml -f docker-compose.dev.yml up -d   # 로컬
+#   docker compose --env-file env/.env --profile tools run --rm migrate                     # 마이그레이션 적용
+#
+# 원칙 (infra/docker 모듈 SECURITY.md를 따른다)
+# - 외부 공개는 caddy 하나. 나머지는 내부 네트워크에서만 보인다.
+# - db는 인터넷에 닿지 않는 data 네트워크에만 있다.
+# - service_role 키는 api·ai-worker에만. 앱·콘솔 빌드에는 anon 키만 들어간다.
+# - 직접 빌드한 이미지는 비루트 · 읽기 전용 · 권한 전부 제거.
+
+x-hardened: &hardened          # 직접 빌드한 이미지(비루트 uid 10001)
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+
+x-official: &official          # 공식 이미지: user 덮어쓰기·cap_drop ALL 금지, no-new-privileges만
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # ---------- 입구 ----------
+  caddy:
+    <<: *official
+    image: caddy:2.11-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}               # 운영: 도메인(예 api.youp.kr) → HTTPS 자동 발급
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [front, egress]                           # egress: 인증서 발급·포트 공개
+    depends_on:
+      api: {condition: service_started}
+      auth: {condition: service_healthy}
+      rest: {condition: service_healthy}
+      realtime: {condition: service_started}
+      dashboard-web: {condition: service_started}
+    deploy: {resources: {limits: {memory: 256M, cpus: "0.5"}}}
+
+  # ---------- 앱 서버 (직접 빌드) ----------
+  api:
+    <<: *hardened
+    build:
+      context: ..
+      dockerfile: infra/images/api.Dockerfile
+    image: youp/api:${YOUP_VERSION:-dev}
+    tmpfs: ["/tmp", "/app/apps/api/.next/cache"]
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      SUPABASE_URL: http://caddy:8000                   # 내부 입구(외부 공개 안 됨)
+      SUPABASE_ANON_KEY: ${ANON_KEY:?generate-keys.sh 실행}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?generate-keys.sh 실행}   # DB 함수 호출 전용
+      TRANSIT_API_KEY: ${TRANSIT_API_KEY:-}             # 대중교통 경로 API (명세 06)
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    networks: [front, data, egress]
+    deploy: {resources: {limits: {memory: 512M, cpus: "1.0"}}}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  ai-worker:
+    <<: *hardened
+    build:
+      context: ..
+      dockerfile: infra/images/ai-worker.Dockerfile
+    image: youp/ai-worker:${YOUP_VERSION:-dev}
+    # 포트 공개 없음. cron 작업(수집·미리보기·추천·리포트)만 돈다 — 기획서 9장
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Seoul
+      SUPABASE_URL: http://caddy:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?generate-keys.sh 실행}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}               # 임베딩 1536차원
+      CULTURE_API_KEY: ${CULTURE_API_KEY:-}             # 문화포털·공공데이터
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    networks: [front, data, egress]
+    deploy: {resources: {limits: {memory: 512M, cpus: "1.0"}}}
+
+  dashboard-web:
+    <<: *hardened
+    build:
+      context: ..
+      dockerfile: infra/images/dashboard-web.Dockerfile
+      args:                                             # 공개 값만(빌드에 박힌다). service_role 금지
+        NEXT_PUBLIC_SUPABASE_URL: ${PUBLIC_URL:-http://localhost:8000}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY:?generate-keys.sh 실행}
+    image: youp/dashboard-web:${YOUP_VERSION:-dev}
+    cap_add: [NET_BIND_SERVICE]                         # 공식 caddy 바이너리에 붙은 파일 권한 때문에 필요(없으면 실행 거부)
+    tmpfs: ["/tmp", "/config", "/data"]
+    networks: [front]
+    deploy: {resources: {limits: {memory: 128M, cpus: "0.25"}}}
+
+  # ---------- Supabase (공식 이미지) ----------
+  auth:
+    <<: *official
+    image: supabase/gotrue:v2.199.0
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      API_EXTERNAL_URL: ${PUBLIC_URL:-http://localhost:8000}/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD:?generate-keys.sh 실행}@db:5432/postgres
+      GOTRUE_SITE_URL: ${SITE_URL:-http://localhost:3000}
+      GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS:-}
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: ${JWT_EXPIRY:-3600}
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?generate-keys.sh 실행}
+      GOTRUE_JWT_ISSUER: ${PUBLIC_URL:-http://localhost:8000}/auth/v1
+      # 소셜 로그인만 (명세 01). 이메일·전화 가입은 끈다
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "false"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_EXTERNAL_KAKAO_ENABLED: ${KAKAO_ENABLED:-false}
+      GOTRUE_EXTERNAL_KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_KAKAO_SECRET: ${KAKAO_SECRET:-}
+      GOTRUE_EXTERNAL_KAKAO_REDIRECT_URI: ${PUBLIC_URL:-http://localhost:8000}/auth/v1/callback
+    networks: [front, data, egress]                     # egress: 카카오 토큰 교환
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+
+  rest:
+    <<: *official
+    image: postgrest/postgrest:v14.18
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD:?generate-keys.sh 실행}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_MAX_ROWS: "1000"
+      PGRST_DB_EXTRA_SEARCH_PATH: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_ADMIN_SERVER_PORT: "3001"
+      PGRST_ADMIN_SERVER_HOST: localhost
+      PGRST_JWT_SECRET: ${JWT_SECRET:?generate-keys.sh 실행}
+      PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY:-3600}
+    command: ["postgrest"]
+    networks: [front, data]
+    healthcheck:
+      test: ["CMD", "postgrest", "--ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+
+  realtime:
+    <<: *official
+    image: supabase/realtime:v2.177.1
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      PORT: "4000"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?generate-keys.sh 실행}
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: "SET search_path TO _realtime"
+      DB_ENC_KEY: ${REALTIME_DB_ENC_KEY:?generate-keys.sh 실행}
+      API_JWT_SECRET: ${JWT_SECRET:?generate-keys.sh 실행}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?generate-keys.sh 실행}
+      METRICS_JWT_SECRET: ${JWT_SECRET:?generate-keys.sh 실행}
+      ERL_AFLAGS: -proto_dist inet_tcp
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      CLUSTER_STRATEGIES: ""
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      SEED_SELF_HOST: "true"                            # 테넌트 realtime-dev 자동 생성 (Caddy가 Host로 지정)
+      RUN_JANITOR: "true"
+      DISABLE_HEALTHCHECK_LOGGING: "true"
+    volumes:
+      - ./realtime/docker-entrypoint.sh:/docker-entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/docker-entrypoint.sh"]
+    command: ["/app/bin/server"]
+    networks: [front, data]
+
+  db:
+    <<: *official
+    image: supabase/postgres:17.6.1.136                 # Postgres 17 + pgvector (Supabase 공식은 15·17만 제공)
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: "5432"
+      POSTGRES_PORT: "5432"
+      PGPASSWORD: ${POSTGRES_PASSWORD:?generate-keys.sh 실행}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?generate-keys.sh 실행}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_EXP: ${JWT_EXPIRY:-3600}
+    volumes:
+      - ./db/init/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ./db/init/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+      - ./db/init/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
+      - db-data:/var/lib/postgresql/data
+      - db-config:/etc/postgresql-custom
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=fatal"]
+    networks: [data]                                    # 인터넷·입구 어느 쪽에도 닿지 않는다
+    deploy: {resources: {limits: {memory: 2G, cpus: "2.0"}}}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ---------- 도구 (일회성: --profile tools run --rm migrate) ----------
+  migrate:
+    profiles: [tools]
+    image: supabase/postgres:17.6.1.136
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db: {condition: service_healthy}
+      auth: {condition: service_healthy}                # auth.users가 준비된 뒤 적용
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?generate-keys.sh 실행}
+    volumes:
+      - ../packages/db/supabase/migrations:/migrations:ro
+      - ./db/migrate.sh:/migrate.sh:ro
+    entrypoint: ["sh", "/migrate.sh"]
+    networks: [data]
+
+networks:
+  front: {internal: true}      # caddy ↔ 서비스. 외부에서 직접 못 들어온다
+  data: {internal: true}       # db 전용. 인터넷 불가
+  egress: {}                   # 밖으로 나가야 하는 컨테이너만 (caddy·api·ai-worker·auth)
+
+volumes:
+  db-data:
+  db-config:
+  caddy-data:
+  caddy-config:
