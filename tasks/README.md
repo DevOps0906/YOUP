@@ -1,0 +1,48 @@
+# 작업 표
+
+기준: `docs/YOUP_개발기획서.md` 3-3(단계별로 만들기) · 14장(일정). 명세 1개 = PR 1개.
+
+| 번호 | 내용 | 웨이브 | 근거 | 위험도 | 담당 | 상태 |
+|---|---|---|---|---|---|---|
+| task-001 | NOMAD 멀티에이전트 설정 적용 · YOUP 맞춤 (AGENTS.md · rules · tasks) | W0 | nomad-agent-os project-template | 낮음 | 팀장 | 완료 |
+| task-002 | infra/docker: nomad-docker-module 개조 (db · core 프로파일, Node Dockerfile, DB 테스트 스크립트) | W0 | 기획서 6장 · `infra/docker/README.md` | 높음 | 팀장 | 진행 |
+| task-003 | 모노레포 골격 + `packages/{config,core,supabase}` + 앱 3개 껍데기 (typecheck·test·build 11개 통과) | M0 1주 | 기획서 3장 · ADR 0001 | 보통 | 팀장 | 완료 |
+| task-004 | `packages/db` 패키지화 (`types.gen.ts`는 Supabase CLI 도입 시) | M0 1주 | 기획서 7장 | 보통 | 팀장 | 진행 |
+| task-005 | `packages/ui` 시안 토큰(Tailwind v4 `@theme`) + MVP 컴포넌트 — 레인 A | M0 1주 | UI 명세 1·2장 · ADR 0006 | 낮음 | 하위 에이전트 | 완료 |
+| task-006 | `apps/youth` MVP 화면 (홈 · 오늘의 할 일 · 미리보기 · QR · 출석 · 포인트) — 레인 B (task-005 후) | M0~M1 | 기획서 4-1 · ADR 0003 | 보통 | 하위 에이전트 | 완료 |
+| task-007 | `apps/api` MVP 엔드포인트 (추천 규칙 · 미리보기 · 체크인 HMAC · 키오스크 · 출석 · 포인트 · 관리자) — 레인 C | M0~M1 | 기획서 8·11장 | 높음 | 하위 에이전트 | 완료 |
+| task-008 | CI `ci.yml`: typecheck · test · build --affected + DB 마이그레이션·SQL 테스트 + 비밀값 검사 — 레인 D1 | M0 1주 | 기획서 12장 | 높음 | 하위 에이전트 | 완료 |
+| task-012 | `apps/console` MVP 화면 (현황 · 승인함 · 보류 · 현장 QR) — 레인 D2 (task-005 후) | M0~M1 | 명세 07·11 | 보통 | 하위 에이전트 | 완료 |
+| task-013 | 통합 검증 + API 보안 리뷰 (높음 작업) | M1 | 기획서 12-2 | 높음 | 팀장 + 리뷰 | 완료 (DB 통합 제외) |
+| task-009a | 명세 01 테스트용 mock 소셜 로그인 (청년 4개 제공사 · 운영자 역할 선택, Supabase 호환 JWT 발급) | M0 | `docs/specs/01-auth.md` | 높음 | 하위 에이전트 ×3 | 완료 (DB 연동 확인 전) |
+| task-009 | 명세 01 실제 소셜 로그인 (Supabase Auth · 카카오 → 나머지) — mock 교체 | M0~ | `docs/specs/01-auth.md` | 높음 | builder | 대기 (실계정·Supabase 필요) |
+| task-010 | `apps/console` 웹 골격 · `packages/{core,supabase}` | M0 2주 | 명세 11 · ADR 0002 | 보통 | builder | 완료 (task-003·012에 흡수) |
+| task-011 | 0002 마이그레이션 (`v_org_holds` · `v_org_ledger_recent` · `org_budgets` · `partners.pin_hash` · `kiosk_devices` · `point_holds.appealed_at`) + 아래 "0002에 넣을 DB 수정" | M1 | 기획서 7-1 · 보안 리뷰 | 높음 | builder | 대기 (DB 실행 환경 필요) |
+
+상태: 대기 / 진행 / 완료 / 보류 · 위험도 → 워커 model: 낮음 haiku · 보통 sonnet · 높음 opus
+
+## 발견한 문제 (범위 밖 — 다음 작업 후보)
+| 날짜 | 위치 | 내용 | 제안 |
+|---|---|---|---|
+| 2026-12-07 | 기획서 7장 | "테이블 40 · 함수 16"과 `0001_init.sql` 실제 수(테이블 39 · 함수 18, 트리거 함수 포함)가 다름 | 기준 정리 후 문구 수정 |
+| 2026-12-07 | 기획서 6장 | 운영은 self-hosted Supabase 컨테이너 기준, `infra/docker`는 개발용 db만 포함 | M0에서 Supabase 자체 호스팅 compose 추가 여부 결정 |
+
+## 0002에 넣을 DB 수정 (API 레인·보안 리뷰에서 발견)
+| 심각도 | 위치 | 내용 |
+|---|---|---|
+| 🟡 | `v_org_stage_checkins` | `k_anon(count(*))` → 사람 수 5명 미만이면 null (`count(distinct user_id)` 기준) |
+| 🟡 | `decide_hold()` | 기관 소속만 확인 → admin·manager 역할 조건 추가 (`decide_proposal`과 통일) |
+| 결정 필요 | `award_points()` 등 | 하루 상한·이벤트 미개방 등이 모두 P0001 → 전용 errcode 분리 |
+| 결정 필요 | `do_checkin()` | 하루 상한 도달 시 인증 전체 롤백 → 인증·출석은 남기고 적립만 0 |
+| 결정 필요 | `stamp_attendance()` | 명세 07 수용 기준 4(보류여도 출석은 남음)와 불일치 → `status in ('ok','held')` |
+| 결정 필요 | 명세 07 | 위치 거부 시 현장 6자리 코드 인증 경로(계약·API·DB) |
+
+## 결정 (다음 작업이 그대로 따라야 할 것만, 20줄 이내 유지)
+- 컨테이너 정본은 `infra/docker/compose.yml`(nomad-docker-module 0.1.0 개조). STT·OCR·TEI·ClamAV 프로파일은 쓰지 않는다.
+- 임베딩은 OpenAI 1536차원 유지(모듈의 bge-m3 1024차원은 쓰지 않음).
+- 버전: pnpm 12.26 · TypeScript 7.0 · Next.js 16.5 · React 19.3 · Tailwind 4.3 · zod 4.6 (기획서의 pnpm 11에서 상향).
+- 내부 패키지는 TS 소스를 그대로 export, 앱이 `transpilePackages`로 컴파일(빌드 단계 없음).
+- MVP API는 `pg`로 DB 함수를 직접 호출(서버 전용). 운영자 함수는 트랜잭션에서 `request.jwt.claim.sub`를 설정해 `auth.uid()`를 맞춘다.
+- MVP 동안 앱 읽기도 api 경유(기획서 6-1의 RLS 직접 읽기는 Supabase 도입 후 전환). 키오스크 인증은 0002 `kiosk_devices` 전까지 `KIOSK_DEVICE_KEYS` 환경 변수.
+- 개발 우회 인증: `AUTH_DEV_BYPASS=1` + 비운영 환경에서만 `x-dev-user` 헤더.
+- 소셜 로그인은 실계정 연결 전까지 mock(`AUTH_MOCK=1` + 비운영에서만). mock도 Supabase와 같은 형식의 JWT(HS256, aud/role=authenticated)를 발급해 api 검증 경로는 하나로 유지한다.
