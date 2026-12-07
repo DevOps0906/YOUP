@@ -81,8 +81,13 @@ export async function submitManualQr(page: Page, payload: string): Promise<void>
   const open = page.getByRole('button', { name: 'QR 내용 직접 입력' });
   await expect(input.or(open).first()).toBeVisible();
   if (!(await input.isVisible())) await open.click();
-  await input.fill(payload);
-  await page.getByRole('button', { name: '인증하기' }).click();
+  // 느린 개발 서버(CI)에서는 카메라 확인이 끝나며 입력칸이 다시 그려져 넣은 값이 지워질 수 있다 → 버튼이 켜질 때까지 다시 넣는다
+  const submit = page.getByRole('button', { name: '인증하기' });
+  await expect(async () => {
+    await input.fill(payload);
+    await expect(submit).toBeEnabled({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  await submit.click();
 }
 
 /** 인증이 성공해 출석 도장 화면으로 넘어갈 때까지 */
