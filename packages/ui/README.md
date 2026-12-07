@@ -128,7 +128,7 @@ CSS 변수는 `--yp-<토큰>`(예: `var(--yp-ink)`), Tailwind는 `--color-<토�
 
 ## 컴포넌트
 
-`'use client'` 표시: Button · Chip · TopBar · Calendar · Segmented · ToggleSwitch · ErrorState. 나머지는 서버/클라이언트 어디서나.
+`'use client'` 표시: Button · Chip · TopBar · Calendar · Segmented · ToggleSwitch · ErrorState. 나머지는 서버/클라이언트 어디서나(MicButton처럼 핸들러를 받는 컴포넌트는 클라이언트 컴포넌트 안에서 쓴다).
 
 ### Button
 | prop | 타입 | 기본 |
@@ -254,3 +254,81 @@ CSS 변수는 `--yp-<토큰>`(예: `var(--yp-ink)`), Tailwind는 `--color-<토�
 ### Spinner · Skeleton
 - `Spinner`: `label?`(기본 ‘불러오는 중’), `role="status"`. 크기 20.
 - `Skeleton`: `shape?: 'line'(높이 16) | 'card'(높이 96, 둥글기 16) | 'circle'(40)`, `className`(크기 조정). 장식(`aria-hidden`)이므로 감싸는 영역에 `aria-busy` 또는 `Spinner`를 함께 둔다. 애니메이션은 `prefers-reduced-motion`에서 멈춘다.
+
+## 음성 지원 ([UI 명세 6장](../../docs/design/UI_디자인_명세.md#6-음성-지원-디자인-명세-13--결정-0007))
+
+원칙(6-1): 자동 재생 없음(버튼을 눌러야 시작) · 상태는 아이콘+글자+`aria-live`로 함께 · 소리로만 결정 금지(인증·적립·신청·보내기는 화면 버튼) · 마이크 화면에 “말한 소리는 글로 바꾼 뒤 바로 지워요” 고정 문구.
+움직임 클래스 `animate-voice-pulse`(고리 1.2초 맥동) · `animate-voice-dot`(점 깜빡임)은 `tokens.css`에 정의되어 있고, `prefers-reduced-motion: reduce`이면 애니메이션 없이 숨겨진다(글자만 남음).
+
+### VoiceStatus
+`state: 'idle' | 'speaking' | 'listening' | 'thinking' | 'retry' | 'handoff'`(필수), `label?`(기본 글자 대체), `className?`. 아이콘 18 + 13px 700, pill, 높이 32, `role="status"` + `aria-live="polite"`.
+
+| state | 아이콘 | 기본 글자 | 색 | 움직임 |
+| --- | --- | --- | --- | --- |
+| `idle` | Volume2 | 듣기 | `surface` 바탕 · `line` 테두리 · `ink` | — |
+| `speaking` | Square | 읽는 중 | `primary-soft` 바탕 · `primary` | — |
+| `listening` | Mic | 듣고 있어요 | `primary` 바탕 · `surface` | 바깥 고리 맥동 |
+| `thinking` | Loader | 찾고 있어요 | `bg-app` 바탕 · `sub` | 점 3개 순서대로 |
+| `retry` | MicOff | 잘 못 들었어요 | `warn-soft` 바탕 · `warn` | — |
+| `handoff` | HeartHandshake | 함께 이야기할 사람 | `surface` · 2px `primary` 테두리 · `ink` | — |
+```tsx
+<VoiceStatus state={recording ? 'listening' : 'idle'} label={recording ? undefined : '말하기'} />
+```
+
+### MicButton
+| prop | 타입 | 기본 |
+| --- | --- | --- |
+| `pressed` | `boolean`(→ `aria-pressed`, 필수) | — |
+| `onToggle` | `() => void`(탭으로 시작·멈춤, 길게 누르기 없음, 필수) | — |
+| `size` | `'lg'`(지름 64·아이콘 28) \| `'sm'`(지름 44·아이콘 20, 소감 입력란 옆) | `'lg'` |
+| `disabled` | `boolean` | `false` |
+| `label` | `aria-label` | `pressed ? '말하기 멈추기' : '말하기'` |
+원형 `bg-primary text-surface`, pressed면 맥동 고리(움직임 줄이기면 없음). 상태 글자는 옆에 `VoiceStatus`를 함께 둔다.
+```tsx
+<div className="flex items-center gap-3">
+  <MicButton size="sm" pressed={recording} onToggle={() => (recording ? stop() : start())} />
+  <VoiceStatus state={recording ? 'listening' : 'idle'} label={recording ? undefined : '말하기'} />
+</div>
+<p className="text-caption text-sub">말한 소리는 글로 바꾼 뒤 바로 지워요</p>
+```
+
+### useSpeech (`'use client'`)
+브라우저 `speechSynthesis`로 화면 글을 읽는다(서버 전송·녹음 없음). 화면 전체에서 **한 번에 하나만** 읽고(다른 곳에서 `speak`하면 앞의 것은 멈춤), 컴포넌트가 사라지거나 `pagehide`가 오면 멈춘다. 자동 재생 금지 — `speak`는 사용자가 누른 뒤에만 부른다.
+
+| 옵션 | 타입 | 기본 |
+| --- | --- | --- |
+| `rate` | `number`(말 빠르기) | `0.95`(`DEFAULT_SPEECH_RATE`) — ‘천천히’ 0.85 |
+| `enabled` | `boolean`(false면 `speak` 무시, 읽는 중이면 멈춤) | `true` |
+| `transform` | `(text) => string[]`(화면 글 → 읽을 문장 배열) | `defaultSpeechTransform`(`.?!` 뒤에서 나누기만) |
+
+반환: `{ supported, enabled, speaking, speak(text), stop() }`. `supported`는 서버 렌더·미지원 브라우저에서 `false`.
+ko-KR 음성을 우선 고르고, 문장을 큐에 모두 넣어 첫 문장을 바로 읽는다.
+
+> **반드시 `transform`에 `@youp/core`의 변환을 넘긴다**(AGENTS 4장: 읽는 문장은 `toSpeechText`). ui는 `@youp/core`에 의존하지 않으므로 기본값은 문장 나누기만 한다. 설정 저장(localStorage)은 앱 책임.
+
+```ts
+// 앱 공용 파일 1개에 둔다(렌더마다 새 함수를 만들지 않게 모듈 상수로)
+import { splitForSpeech, toSpeechText } from '@youp/core';
+export const speechTransform = (t: string) => splitForSpeech(toSpeechText(t));
+```
+
+### ListenButton (`'use client'`)
+| prop | 타입 | 기본 |
+| --- | --- | --- |
+| `text` | `string \| (() => string)`(화면 글 그대로, 함수면 누를 때 만든다) | — |
+| `label` | 대기 글자 | `'듣기'` |
+| `size` | `'md'`(높이 44, 15px) \| `'lg'`(높이 56, 16px, 키오스크) | `'md'` |
+| `variant` | `'outline'` \| `'text'`(글자 버튼, 좁은 자리) | `'outline'` |
+| `rate` · `enabled` · `transform` | `useSpeech` 옵션 그대로 전달 | 위 표 |
+| `className` | 바깥 `<span>` | — |
+대기: `surface`·`line`·`ink`·Volume2·‘듣기’ / 읽는 중: `primary-soft`·`primary`·Square·‘멈추기’ + 옆에 ‘읽는 중’(`aria-live="polite"`). `aria-pressed`. 미지원 브라우저이거나 `enabled=false`면 그리지 않는다.
+
+```tsx
+// 청년 앱: 설정의 켜기·빠르기를 넘긴다
+const { enabled, rate } = useVoiceSettings();
+<ListenButton text={summary} label="미리보기 듣기" enabled={enabled} rate={VOICE_RATES[rate]} transform={speechTransform} />
+
+// 기관 콘솔: 기본값(0.95 · 켜짐)
+<ListenButton text={consentText} transform={speechTransform} />
+<ListenButton size="lg" label="음성 안내" text="휴대폰의 YOUP 앱으로 이 QR을 비춰 주세요" transform={speechTransform} />
+```

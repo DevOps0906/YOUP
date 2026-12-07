@@ -146,10 +146,45 @@
   --breakpoint-desktop: 1200px;
   --container-app: 480px;
 
+  /* 6-2. 음성 상태 움직임: 듣는 중 고리 1.2초 맥동 · 생각 중 점 3개 */
+  --animate-voice-pulse: yp-voice-pulse 1.2s ease-out infinite;
+  --animate-voice-dot: yp-voice-dot 1.2s ease-in-out infinite;
+
+  @keyframes yp-voice-pulse {
+    0% {
+      transform: scale(1);
+      opacity: 0.6;
+    }
+    100% {
+      transform: scale(1.25);
+      opacity: 0;
+    }
+  }
+
+  @keyframes yp-voice-dot {
+    0%,
+    80%,
+    100% {
+      opacity: 0.25;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+
   /* 1-4. 그림자는 쓰지 않는다 */
   --shadow-*: initial;
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
+}
+
+/* 6-2. 움직임 줄이기: 맥동·점 애니메이션 없이 글자로만 */
+@media (prefers-reduced-motion: reduce) {
+  .animate-voice-pulse,
+  .animate-voice-dot {
+    animation: none;
+    display: none;
+  }
 }
 
 @layer base {
