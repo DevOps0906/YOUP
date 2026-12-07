@@ -80,6 +80,7 @@ export function mapPgError(err: unknown, ctx: PgErrorContext = {}): ErrorCode | 
       return ctx.uniqueViolation ?? null;
     case '23503':
       return 'NOT_FOUND';
+    case '22023': // 잘못된 인자 (0003: 멱등 키 길이·다른 쿠폰에 같은 키 재사용, 0 금액)
     case '22P02': // 잘못된 값 형식
     case '22007': // 잘못된 날짜 형식
     case '22008': // 날짜 범위 넘침

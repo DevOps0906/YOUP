@@ -130,11 +130,14 @@ describe('설문 · MBTI (메모리 DB)', { timeout: 120_000 }, () => {
     });
     expect(r.totals.mbtiUsers).toBeGreaterThanOrEqual(8);
     expect(r.mbtiAxes.map((a) => a.axis)).toEqual(['EI', 'SN', 'TF', 'JP']);
-    const iUsers = r.mbtiAxes[0]!.letters.find((l) => l.letter === 'I')!.users;
-    expect(iUsers).toBeGreaterThanOrEqual(5);
+    // 시연 데이터 E 2명(숨김) · I 7명 → 합계로 E를 되짚지 못하게 I도 숨김
+    expect(r.mbtiAxes[0]!.letters.map((l) => l.users)).toEqual([null, null]);
     const distance = r.questions.find((q) => q.code === 'distance')!;
     expect(distance.options.map((o) => o.value)).toEqual(['walk15', 'bus1', 'any']);
     for (const q of r.questions) for (const o of q.options) expect(o.users === null || o.users >= 5).toBe(true);
+    // 보조 숨김: 어느 묶음에도 숨긴 칸이 정확히 1개인 경우는 없다
+    const groups = [...r.mbtiAxes.map((a) => a.letters.map((l) => l.users)), ...r.questions.map((q) => q.options.map((o) => o.users))];
+    for (const g of groups) expect(g.filter((v) => v === null).length).not.toBe(1);
     expect(r.questions.some((q) => q.options.some((o) => o.users !== null))).toBe(true);
   });
 });

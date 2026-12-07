@@ -34,7 +34,8 @@ select award_points(c.user_id, 500, 'participation', 'checkin', c.id::text, 'che
  where c.user_id between '00000000-0000-0000-0000-000000000101' and '00000000-0000-0000-0000-000000000107'
    and c.status = 'ok' and c.local_date in (seoul_today() - 1, seoul_today() - 4);
 
-select redeem_coupon(('00000000-0000-0000-0000-0000000001' || lpad(i::text, 2, '0'))::uuid, '00000000-0000-0000-0000-0000000000f4')
+select redeem_coupon(('00000000-0000-0000-0000-0000000001' || lpad(i::text, 2, '0'))::uuid, '00000000-0000-0000-0000-0000000000f4',
+                     'demo-seed-redeem-' || i)
   from generate_series(1, 5) i;
 
 update coupon_issues set used_at = issued_at + interval '1 hour'

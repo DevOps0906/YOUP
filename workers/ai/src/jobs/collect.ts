@@ -4,7 +4,7 @@ import { runAgent, type AgentDeps, type AgentRun } from '../agents/orchestrator'
 import { withTx, type Db } from '../db';
 import { extractJson } from '../providers/llm';
 import { COLLECT_PROMPT_VERSION, COLLECT_SYSTEM, collectUser, ruleCollect, validateCollect, type CollectOutput } from '../prompts/collect';
-import { burdenRubric, burdenScore, contentHash, parseNotice, stageFor, type ParsedNotice } from './notice';
+import { burdenRubric, burdenScore, contentHash, parseNotice, ruleKind, stageFor, type ParsedNotice } from './notice';
 
 /**
  * 행사 수집 (1시간 · 소형 모델 · 원문 저장 L1 · 게시 L2).
@@ -26,7 +26,7 @@ export function loadFixtureNotices(): Notice[] {
   return z.array(Notice).parse(JSON.parse(raw));
 }
 
-async function classify(run: AgentRun, raw: string, parsed: ParsedNotice): Promise<{ value: CollectOutput; viaLlm: boolean }> {
+async function classify(run: AgentRun, raw: string, parsed: ParsedNotice): Promise<{ value: CollectOutput; viaLlm: boolean; notes: string[] }> {
   const fallback = ruleCollect(parsed);
   try {
     const res = await run.llm.complete({
@@ -38,11 +38,11 @@ async function classify(run: AgentRun, raw: string, parsed: ParsedNotice): Promi
       mock: () => JSON.stringify(fallback),
     });
     const v = validateCollect(extractJson(res.text), parsed);
-    if (v.ok) return { value: v.value, viaLlm: true };
+    if (v.ok) return { value: v.value, viaLlm: true, notes: v.notes };
   } catch {
     // LLM 실패·상한 → 규칙 기반
   }
-  return { value: fallback, viaLlm: false };
+  return { value: fallback, viaLlm: false, notes: [] };
 }
 
 /** 단계별 기본 포인트는 point_rules(stageN.amount_min)에서 읽는다 (금액을 코드에 박지 않는다) */
@@ -62,7 +62,7 @@ async function storeNotice(
   hash: string,
   parsed: ParsedNotice,
   cls: CollectOutput,
-  viaLlm: boolean,
+  llm: { used: boolean; kind: string; notes: string[] },
   points: Map<number, number>,
 ): Promise<NoticeOutcome> {
   const rubric = burdenRubric(parsed);
@@ -79,7 +79,7 @@ async function storeNotice(
       orgId: notice.orgId,
       targetType: 'event_source',
       targetId: hash.slice(0, 16),
-      detail: { sourceType: notice.sourceType, llm: viaLlm },
+      detail: { sourceType: notice.sourceType, llm: llm.used, notes: llm.notes },
       execute: async () => {
         const ins = await tx.query<{ id: string }>(
           `insert into event_sources (source_type, url, raw_text, extracted, content_hash)
@@ -96,7 +96,7 @@ async function storeNotice(
               cost: parsed.costWon,
               apply: parsed.requiresApplication,
               capacity: parsed.capacity,
-              classify: cls,
+              classify: { ...cls, llmKind: llm.kind, notes: llm.notes },
               promptVersion: COLLECT_PROMPT_VERSION,
             }),
             hash,
@@ -175,6 +175,10 @@ export interface CollectResult {
   stored: number;
   duplicates: number;
   proposed: number;
+  /** LLM kind가 코드 판정과 달라 코드 값을 쓴 건수 */
+  kindMismatch: number;
+  /** LLM 제목이 원문 제목과 달라 원문 제목으로 바꾼 건수 */
+  titleReplaced: number;
 }
 
 export async function collectJob(deps: AgentDeps, notices: Notice[] = loadFixtureNotices()): Promise<CollectResult & { runId: number }> {
@@ -183,6 +187,8 @@ export async function collectJob(deps: AgentDeps, notices: Notice[] = loadFixtur
     let stored = 0;
     let duplicates = 0;
     let proposed = 0;
+    let kindMismatch = 0;
+    let titleReplaced = 0;
 
     for (const notice of notices) {
       const hash = contentHash(notice.rawText);
@@ -192,19 +198,33 @@ export async function collectJob(deps: AgentDeps, notices: Notice[] = loadFixtur
         continue;
       }
       const parsed = parseNotice(notice.rawText);
-      const { value: cls, viaLlm } = await classify(run, notice.rawText, parsed);
-      const outcome = await withTx(deps.db, (tx) => storeNotice(run, tx, notice, hash, parsed, cls, viaLlm, points));
+      const { value, viaLlm, notes } = await classify(run, notice.rawText, parsed);
+      // 종류·단계·보상은 코드 판정만 쓴다. LLM kind는 참고(불일치면 기록)
+      const cls: CollectOutput = { ...value, kind: ruleKind(parsed) };
+      if (notes.includes('kind_mismatch')) kindMismatch++;
+      if (notes.includes('title_replaced')) titleReplaced++;
+      const llm = { used: viaLlm, kind: value.kind, notes };
+      const outcome = await withTx(deps.db, (tx) => storeNotice(run, tx, notice, hash, parsed, cls, llm, points));
       if (outcome === 'duplicate') duplicates++;
       if (outcome === 'stored' || outcome === 'proposed') stored++;
       if (outcome === 'proposed') proposed++;
     }
 
+    const adjusted = [
+      kindMismatch ? `분류 불일치 ${kindMismatch}건(코드 값 사용)` : '',
+      titleReplaced ? `제목 원문 대체 ${titleReplaced}건` : '',
+    ].filter(Boolean);
     return {
-      summary: `공지 ${notices.length}건 확인 · 새 원문 ${stored}건 저장(L1) · 중복 ${duplicates}건 · 게시 제안 ${proposed}건(L2)`,
+      summary: [
+        `공지 ${notices.length}건 확인 · 새 원문 ${stored}건 저장(L1) · 중복 ${duplicates}건 · 게시 제안 ${proposed}건(L2)`,
+        ...adjusted,
+      ].join(' · '),
       checked: notices.length,
       stored,
       duplicates,
       proposed,
+      kindMismatch,
+      titleReplaced,
     };
   });
 }

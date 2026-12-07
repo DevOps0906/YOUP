@@ -67,20 +67,24 @@ export const CODE_MAX_FAILURES = 5;
 export const CODE_WINDOW_MS = 10 * 60_000;
 const codeFailures = new Map<string, { count: number; since: number }>();
 
-export function codeAttemptsBlocked(userId: string, nowMs: number): boolean {
-  const f = codeFailures.get(userId);
-  if (!f) return false;
-  if (nowMs - f.since > CODE_WINDOW_MS) {
-    codeFailures.delete(userId);
-    return false;
+/**
+ * 시도 1회를 동기로 먼저 예약한다(await 전). 한도에 닿았으면 false.
+ * 동시 요청도 예약 순서대로 세므로 한도를 넘겨 통과하지 못한다. 코드가 맞으면 releaseCodeAttempt로 되돌린다.
+ */
+export function reserveCodeAttempt(userId: string, nowMs: number): boolean {
+  let f = codeFailures.get(userId);
+  if (!f || nowMs - f.since > CODE_WINDOW_MS) {
+    f = { count: 0, since: nowMs };
+    codeFailures.set(userId, f);
   }
-  return f.count >= CODE_MAX_FAILURES;
+  if (f.count >= CODE_MAX_FAILURES) return false;
+  f.count += 1;
+  return true;
 }
 
-export function recordCodeFailure(userId: string, nowMs: number): void {
+export function releaseCodeAttempt(userId: string): void {
   const f = codeFailures.get(userId);
-  if (!f || nowMs - f.since > CODE_WINDOW_MS) codeFailures.set(userId, { count: 1, since: nowMs });
-  else f.count += 1;
+  if (f && f.count > 0) f.count -= 1;
 }
 
 export function resetCodeFailures(userId?: string): void {
@@ -94,17 +98,15 @@ export function resetCodeFailures(userId?: string): void {
  * 틀리면 CODE_INVALID(= P0011).
  */
 export async function checkinByCode(db: Db, userId: string, input: CheckinCodeRequest, nowMs = Date.now()): Promise<CheckinResponse> {
-  if (codeAttemptsBlocked(userId, nowMs)) throw new HttpError('RATE_LIMITED');
+  // 반드시 첫 await 전에 예약한다 (동시 요청 우회 방지)
+  if (!reserveCodeAttempt(userId, nowMs)) throw new HttpError('RATE_LIMITED');
   const site = input.site.toLowerCase();
   const secret = await loadSiteSecret(db, site);
   if (!secret) throw new HttpError('QR_INVALID');
 
   const step = matchSiteCode(secret, site, input.code, currentStep(nowMs));
-  if (step === null) {
-    recordCodeFailure(userId, nowMs);
-    throw new HttpError('CODE_INVALID');
-  }
-  resetCodeFailures(userId);
+  if (step === null) throw new HttpError('CODE_INVALID');
+  releaseCodeAttempt(userId);
 
   const done = await db.query<{ checkin_id: string; status: 'ok' | 'held' }>(
     `select checkin_id, status::text as status from do_checkin_code($1, $2, $3, $4)`,

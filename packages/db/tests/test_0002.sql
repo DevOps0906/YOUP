@@ -147,8 +147,8 @@ do $$ declare r record; begin
   if exists (select 1 from information_schema.columns where table_name = 'v_org_holds' and column_name = 'user_id') then
     raise exception 'v_org_holds exposes user_id';
   end if;
-  if exists (select 1 from v_org_ledger_recent where org_id <> '00000000-0000-0000-0000-0000000002a2' or user_tag !~ '^U-[0-9A-F]{4}$') then
-    raise exception 'v_org_ledger_recent scope/tag wrong';
+  if exists (select 1 from v_org_ledger_recent where org_id <> '00000000-0000-0000-0000-0000000002a2') then
+    raise exception 'v_org_ledger_recent scope wrong';  -- user_tag는 0003에서 제거
   end if;
   perform set_config('request.jwt.claim.sub', '', false);
   raise notice 'org views: ok';

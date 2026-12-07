@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import type { MbtiAxis, MbtiLetter } from '@youp/core/contracts/survey';
 import { HttpError } from '../errors';
-import { assertAnswer, lifePreferences, scoreMbti } from './survey';
+import { assertAnswer, lifePreferences, scoreMbti, suppressComplement } from './survey';
+
+describe('suppressComplement (보조 숨김)', () => {
+  it('숨긴 칸이 1개면 가장 작은 보이는 칸도 숨긴다 — 합계에서 역산 방지', () => {
+    // MBTI 총 10명 = E 6 + I 숨김(4) → E도 숨김
+    expect(suppressComplement([6, null])).toEqual([null, null]);
+    expect(suppressComplement([12, null, 7, 9])).toEqual([12, null, null, 9]);
+  });
+
+  it('숨긴 칸이 0개거나 2개 이상이면 그대로', () => {
+    expect(suppressComplement([6, 5])).toEqual([6, 5]);
+    expect(suppressComplement([null, null, 8])).toEqual([null, null, 8]);
+    expect(suppressComplement([null])).toEqual([null]);
+    expect(suppressComplement([])).toEqual([]);
+  });
+
+  it('결과에서 숨긴 칸은 늘 0개 또는 2개 이상', () => {
+    const cases: (number | null)[][] = [[null, 5], [5, null, 5], [9, 9, null], [null, 7, 7, 7]];
+    for (const c of cases) {
+      const hidden = suppressComplement(c).filter((v) => v === null).length;
+      expect(hidden === 0 || hidden >= 2).toBe(true);
+    }
+  });
+});
 
 /** 기획서 10-1 문항 순서의 축 (1~12) */
 const AXES: MbtiAxis[] = ['EI', 'SN', 'TF', 'JP', 'EI', 'SN', 'TF', 'JP', 'EI', 'SN', 'TF', 'JP'];

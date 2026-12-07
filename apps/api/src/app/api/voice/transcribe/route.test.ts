@@ -93,6 +93,27 @@ describe('POST /api/voice/transcribe', () => {
     expect(body.error?.code).toBe('AUDIO_TOO_LONG');
   });
 
+  it('content-length 없이 2MB+여유를 넘는 본문 → AUDIO_TOO_LONG(413)', async () => {
+    let left = 3 * 1024 * 1024;
+    const body = new ReadableStream<Uint8Array>({
+      pull(ctrl) {
+        if (left <= 0) return ctrl.close();
+        left -= 64 * 1024;
+        ctrl.enqueue(new Uint8Array(64 * 1024));
+      },
+    });
+    const req = new Request('http://localhost/api/voice/transcribe', {
+      method: 'POST',
+      headers: { 'content-type': 'multipart/form-data; boundary=x' },
+      body,
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+    const res = await POST(req, undefined);
+    expect(res.status).toBe(413);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('AUDIO_TOO_LONG');
+    expect(left).toBeGreaterThan(0);
+  });
+
   it('분당 5회 넘으면 RATE_LIMITED', async () => {
     for (let i = 0; i < 5; i++) expect((await call({ audio: wavBlob(1), durationSec: '1', consent: '1' })).status).toBe(200);
     const { status, body } = await call({ audio: wavBlob(1), durationSec: '1', consent: '1' });

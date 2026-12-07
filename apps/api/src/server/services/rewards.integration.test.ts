@@ -1,12 +1,13 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Operator } from '../auth';
 import { setAuthClaims } from '../db';
+import { anonIdSecret } from '../env';
 import { mapPgError } from '../errors';
 import { memoryDb, memoryTx } from '../memory-db';
 import { PIN_MAX_FAILS } from '../pin';
 import { exportAudit, getReport, listAudit } from './reports';
-import { getAdminPoints, listMyCoupons, listNearbyCoupons, redeemCoupon, useCoupon } from './rewards';
+import { getAdminPoints, listMyCoupons, listNearbyCoupons, redeemCoupon, useCoupon, userTag } from './rewards';
 
 /**
  * 명세 10·12 수용 기준을 시연용 메모리 DB(PGlite: 마이그레이션 + seed + demo)로 확인한다.
@@ -16,6 +17,16 @@ const ORG = '00000000-0000-0000-0000-0000000000a1';
 const NBH_A = '00000000-0000-0000-0000-0000000000b1';
 const BOOK_COUPON = '00000000-0000-0000-0000-0000000000f2'; // 3,000P
 const BOOK_PARTNER = '00000000-0000-0000-0000-0000000000f1';
+const CAFE_COUPON = '00000000-0000-0000-0000-0000000000f4'; // 500P
+const KEY = `test-${randomUUID()}`;
+
+async function redeemLedger(userId: string): Promise<number[]> {
+  const { rows } = await memoryDb.query<{ amount: number }>(
+    `select amount from points_ledger where user_id = $1 and reason = 'coupon_redeem' order by id`,
+    [userId],
+  );
+  return rows.map((x) => x.amount);
+}
 
 async function newYouth(): Promise<string> {
   const id = randomUUID();
@@ -71,26 +82,36 @@ describe('쿠폰 · 포인트·예산 · 리포트 · 감사 로그 (메모리 D
   });
 
   it('4,600P 청년이 3,000P 쿠폰 교환 → 원장 −3,000 · 번호 · 30일 유효', async () => {
-    const r = await memoryTx((db) => redeemCoupon(db, A, BOOK_COUPON));
+    const r = await memoryTx((db) => redeemCoupon(db, A, BOOK_COUPON, KEY));
     issueId = r.issueId;
     expect(r.code).toMatch(/^YP-[0-9A-F]{4}-[0-9A-F]{4}$/);
     expect(r.balance).toBe(1600);
     const days = (new Date(r.expiresAt).getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(29.9);
     expect(days).toBeLessThanOrEqual(30);
-    const { rows } = await memoryDb.query<{ amount: number }>(
-      `select amount from points_ledger where user_id = $1 and reason = 'coupon_redeem'`,
-      [A],
-    );
-    expect(rows.map((x) => x.amount)).toEqual([-3000]);
+    expect(await redeemLedger(A)).toEqual([-3000]);
+  });
+
+  it('같은 키로 2번 → 같은 번호 · 차감 1번 · 감사 로그 1줄, 같은 키를 다른 쿠폰에 쓰면 BAD_REQUEST', async () => {
+    const again = await memoryTx((db) => redeemCoupon(db, A, BOOK_COUPON, KEY));
+    expect(again.issueId).toBe(issueId);
+    expect(again.balance).toBe(1600);
+    expect(await redeemLedger(A)).toEqual([-3000]);
+    const issues = await memoryDb.query(`select 1 from coupon_issues where user_id = $1`, [A]);
+    expect(issues.rowCount).toBe(1);
+    const audits = await memoryDb.query(`select 1 from audit_log where action = 'coupon.redeem' and target_id = $1`, [issueId]);
+    expect(audits.rowCount).toBe(1);
+    expect(await errorOf(memoryTx((db) => redeemCoupon(db, A, CAFE_COUPON, KEY)))).toBe('BAD_REQUEST');
+    // 다른 사람이 같은 키를 써도 섞이지 않는다 (잔액 0 → 부족)
+    expect(await errorOf(memoryTx((db) => redeemCoupon(db, B, BOOK_COUPON, KEY)))).toBe('INSUFFICIENT_POINTS');
   });
 
   it('잔액 부족이면 INSUFFICIENT_POINTS, 원장·잔액 그대로', async () => {
-    expect(await errorOf(memoryTx((db) => redeemCoupon(db, A, BOOK_COUPON)))).toBe('INSUFFICIENT_POINTS');
+    expect(await errorOf(memoryTx((db) => redeemCoupon(db, A, BOOK_COUPON, randomUUID())))).toBe('INSUFFICIENT_POINTS');
     const after = await listNearbyCoupons(memoryDb, A);
     expect(after.balance).toBe(1600);
     expect(after.items.find((i) => i.couponId === BOOK_COUPON)?.shortfall).toBe(1400);
-    expect(await errorOf(memoryTx((db) => redeemCoupon(db, A, randomUUID())))).toBe('COUPON_UNAVAILABLE');
+    expect(await errorOf(memoryTx((db) => redeemCoupon(db, A, randomUUID(), randomUUID())))).toBe('COUPON_UNAVAILABLE');
   });
 
   it('내 쿠폰 목록', async () => {
@@ -129,6 +150,11 @@ describe('쿠폰 · 포인트·예산 · 리포트 · 감사 로그 (메모리 D
     expect(res.totals.earned).not.toBeNull();
     expect(res.ledger.length).toBeGreaterThan(0);
     expect(res.ledger.every((l) => /^U-[0-9A-F]{4}$/.test(l.userTag))).toBe(true);
+    // 태그는 HMAC(ANON_ID_SECRET) — 솔트 없는 md5 앞 4자리가 아니다
+    const tags = new Set(res.ledger.map((l) => l.userTag));
+    expect(tags.has(userTag(A, anonIdSecret()))).toBe(true);
+    const md5 = createHash('md5').update(A).digest('hex').slice(0, 4).toUpperCase();
+    if (userTag(A, anonIdSecret()) !== `U-${md5}`) expect(tags.has(`U-${md5}`)).toBe(false);
     const text = JSON.stringify(res);
     expect(text).not.toContain(A);
     expect(text).not.toContain('00000000-0000-0000-0000-000000000101');

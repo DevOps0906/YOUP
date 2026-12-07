@@ -4,7 +4,7 @@ import { errorMessages } from '@youp/core/domain';
 import { listEnv, readEnv } from './env';
 import { HttpError, errorStatus, mapPgError, type PgErrorContext } from './errors';
 
-const ALLOW_HEADERS = 'authorization, content-type, x-dev-user, x-kiosk-key';
+const ALLOW_HEADERS = 'authorization, content-type, x-dev-user, x-kiosk-key, idempotency-key';
 const ALLOW_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
 
 export function json<T>(data: T, status = 200): Response {

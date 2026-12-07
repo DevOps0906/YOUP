@@ -72,7 +72,8 @@ export function useRecorder(onDone: (rec: Recording) => void) {
     let rec: MediaRecorder;
     try {
       const mimeType = pickMimeType();
-      rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      // 32kbps: 말소리에 충분하고 60초 ≈ 240KB (api는 160kbps를 넘는 크기를 60초 초과로 본다)
+      rec = new MediaRecorder(stream, { audioBitsPerSecond: 32_000, ...(mimeType ? { mimeType } : {}) });
     } catch {
       stream.getTracks().forEach((t) => t.stop());
       return 'failed';

@@ -11,8 +11,10 @@ import type {
 import type { ErrorCode } from '@youp/core/contracts';
 import type { Operator } from '../auth';
 import { iso, type Db } from '../db';
+import { anonIdSecret } from '../env';
 import { HttpError } from '../errors';
 import { isLocked, nextPinState, verifyPin } from '../pin';
+import { anonId } from './admin';
 
 /**
  * 명세 10 · 12(포인트·예산).
@@ -84,8 +86,14 @@ export async function listNearbyCoupons(db: Db, userId: string): Promise<NearbyC
   };
 }
 
-/** 쿠폰 교환. 잔액 부족(P0002)·쿠폰 불가(P0009)는 DB가 판정한다. db는 트랜잭션이어야 한다. */
-export async function redeemCoupon(db: Db, userId: string, couponId: string): Promise<RedeemResponse> {
+/** 요청 멱등 키 (Idempotency-Key 헤더). 영문·숫자·`-_:.`만, 8~128자 (0003 redeem_coupon 기준) */
+export const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_:.-]{8,128}$/;
+
+/**
+ * 쿠폰 교환. 잔액 부족(P0002)·쿠폰 불가(P0009)·멱등은 DB가 판정한다. db는 트랜잭션이어야 한다.
+ * 멱등은 (user_id, key) 기준: 같은 사용자·같은 키면 처음 발급한 번호, 같은 키를 다른 쿠폰에 쓰면 22023(BAD_REQUEST).
+ */
+export async function redeemCoupon(db: Db, userId: string, couponId: string, idempotencyKey: string): Promise<RedeemResponse> {
   const avail = await db.query<{ org_id: string }>(
     `select p.org_id from coupons c join partners p on p.id = c.partner_id
       where c.id = $1 and c.active and p.active
@@ -95,19 +103,22 @@ export async function redeemCoupon(db: Db, userId: string, couponId: string): Pr
   const orgId = avail.rows[0]?.org_id;
   if (!orgId) throw new HttpError('COUPON_UNAVAILABLE');
 
-  const redeemed = await db.query<{ code: string }>(`select redeem_coupon($1, $2) as code`, [userId, couponId]);
+  const redeemed = await db.query<{ code: string }>(`select redeem_coupon($1, $2, $3) as code`, [userId, couponId, idempotencyKey]);
   const code = redeemed.rows[0]?.code;
   if (!code) throw new Error('redeem_coupon returned no code');
 
-  const issue = await db.query<{ id: string; expires_at: Date }>(
-    `select id, expires_at from coupon_issues where code = $1 and user_id = $2`,
+  const issue = await db.query<{ id: string; coupon_id: string; expires_at: Date }>(
+    `select id, coupon_id, expires_at from coupon_issues where code = $1 and user_id = $2`,
     [code, userId],
   );
   const row = issue.rows[0];
   if (!row) throw new Error('coupon issue missing');
-  // 감사 로그에는 청년 ID를 넣지 않는다 (대상 = 발급 건)
+  // 같은 키를 다른 쿠폰에 다시 쓴 요청
+  if (row.coupon_id.toLowerCase() !== couponId.toLowerCase()) throw new HttpError('BAD_REQUEST');
+  // 감사 로그에는 청년 ID를 넣지 않는다 (대상 = 발급 건). 같은 키로 다시 온 요청은 한 번만 남긴다.
   await db.query(
-    `select write_audit($1, 'system', 'api', 'L0', 'coupon.redeem', 'coupon_issue', $2, 'issued', jsonb_build_object('coupon', $3::text))`,
+    `select write_audit($1, 'system', 'api', 'L0', 'coupon.redeem', 'coupon_issue', $2, 'issued', jsonb_build_object('coupon', $3::text))
+      where not exists (select 1 from audit_log where action = 'coupon.redeem' and target_id = $2)`,
     [orgId, row.id, couponId],
   );
   return { issueId: row.id, code, expiresAt: iso(row.expires_at), balance: await balanceOf(db, userId) };
@@ -250,8 +261,28 @@ export async function monthPointTotals(db: Db, orgId: string, monthStart: string
   return rows[0] ?? { earned: null, redeemed: null, earners: null };
 }
 
-/** db는 setAuthClaims(운영자) 된 트랜잭션 (v_org_ledger_recent가 auth.uid()로 기관을 거른다) */
-export async function getAdminPoints(db: Db, op: Operator): Promise<AdminPointsResponse> {
+/**
+ * 보조 숨김: 한 열에서 숨긴 칸(null)이 정확히 1개면 다른 칸·합계로 되짚을 수 있으므로
+ * 보이는 칸 중 가장 작은 칸도 함께 숨긴다. 숨긴 칸이 0개이거나 2개 이상이면 그대로.
+ */
+export function suppressComplement(values: readonly (number | null)[]): (number | null)[] {
+  const out = [...values];
+  if (out.filter((v) => v === null).length !== 1) return out;
+  let pick = -1;
+  out.forEach((v, i) => {
+    if (v !== null && (pick < 0 || v < (out[pick] as number))) pick = i;
+  });
+  if (pick >= 0) out[pick] = null;
+  return out;
+}
+
+/** 원장·감사 로그의 청년 표시: HMAC(ANON_ID_SECRET, user_id) 앞 4자리 (보류 익명 ID와 같은 키). 키 없이는 uuid로 되짚을 수 없다 */
+export function userTag(userId: string, secret: string): string {
+  return `U-${anonId(userId, secret).slice(0, 4).toUpperCase()}`;
+}
+
+/** db는 setAuthClaims(운영자) 된 트랜잭션 */
+export async function getAdminPoints(db: Db, op: Operator, secret: string = anonIdSecret()): Promise<AdminPointsResponse> {
   const head = await db.query<{ month: string }>(`select date_trunc('month', seoul_today())::date::text as month`);
   const month = head.rows[0]?.month ?? '';
 
@@ -277,14 +308,18 @@ export async function getAdminPoints(db: Db, op: Operator): Promise<AdminPointsR
       order by p.name`,
     [op.orgId, month],
   );
-  const ledger = await db.query<{ id: number; user_tag: string; amount: number; reason: AdminPointsResponse['ledger'][number]['reason']; created_at: Date }>(
-    `select id::int as id, user_tag, amount, reason::text as reason, created_at
-       from v_org_ledger_recent where org_id = $1
-      order by created_at desc, id desc
+  // 최근 90일 원장 (기관 소속 청년). user_id는 응답에 넣지 않고 태그로만 바꾼다
+  const ledger = await db.query<{ id: number; user_id: string; amount: number; reason: AdminPointsResponse['ledger'][number]['reason']; created_at: Date }>(
+    `select l.id::int as id, l.user_id::text as user_id, l.amount, l.reason::text as reason, l.created_at
+       from points_ledger l join profiles p on p.id = l.user_id
+      where p.org_id = $1 and l.created_at > now() - interval '90 days'
+      order by l.created_at desc, l.id desc
       limit 50`,
     [op.orgId],
   );
 
+  const issued = suppressComplement(partners.rows.map((p) => p.issued));
+  const used = suppressComplement(partners.rows.map((p) => p.used));
   const budgetRows = budgets.rows.map((b) => ({ source: b.source, amountWon: b.amount_won, note: b.note }));
   return {
     month,
@@ -292,7 +327,7 @@ export async function getAdminPoints(db: Db, op: Operator): Promise<AdminPointsR
     budgets: budgetRows,
     budgetTotalWon: budgetRows.reduce((sum, b) => sum + b.amountWon, 0),
     totals: await monthPointTotals(db, op.orgId, month),
-    partners: partners.rows.map((p) => ({ id: p.id, name: p.name, issued: p.issued, used: p.used })),
-    ledger: ledger.rows.map((l) => ({ id: l.id, userTag: l.user_tag, amount: l.amount, reason: l.reason, createdAt: iso(l.created_at) })),
+    partners: partners.rows.map((p, i) => ({ id: p.id, name: p.name, issued: issued[i] ?? null, used: used[i] ?? null })),
+    ledger: ledger.rows.map((l) => ({ id: l.id, userTag: userTag(l.user_id, secret), amount: l.amount, reason: l.reason, createdAt: iso(l.created_at) })),
   };
 }

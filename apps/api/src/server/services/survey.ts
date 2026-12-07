@@ -407,20 +407,37 @@ export async function getAdminSurveys(db: Db, op: Operator): Promise<AdminSurvey
       lifeCompleted: h?.life_completed ?? null,
       statusCheckThisMonth: h?.status_month ?? null,
     },
-    mbtiAxes: MbtiAxis.options.map((axis) => ({
-      axis,
-      letters: mbtiAxisLetters[axis].map((letter) => ({ letter, users: axisUsers.get(`${axis}:${letter}`) ?? null })),
-    })),
+    mbtiAxes: MbtiAxis.options.map((axis) => {
+      const letters = mbtiAxisLetters[axis];
+      const users = suppressComplement(letters.map((letter) => axisUsers.get(`${axis}:${letter}`) ?? null));
+      return { axis, letters: letters.map((letter, i) => ({ letter, users: users[i] ?? null })) };
+    }),
     questions: questions.rows.map((q) => {
-      const options = Options.safeParse(q.options);
+      const parsed = Options.safeParse(q.options);
+      const options = (parsed.success ? parsed.data : []).filter((o) => !o.toggle);
+      const users = suppressComplement(options.map((o) => answerUsers.get(`${q.survey_code}:${q.code}:${o.value}`) ?? null));
       return {
         surveyCode: q.survey_code,
         code: q.code,
         prompt: q.prompt,
-        options: (options.success ? options.data : [])
-          .filter((o) => !o.toggle)
-          .map((o) => ({ value: o.value, label: o.label, users: answerUsers.get(`${q.survey_code}:${q.code}:${o.value}`) ?? null })),
+        options: options.map((o, i) => ({ value: o.value, label: o.label, users: users[i] ?? null })),
       };
     }),
   };
+}
+
+/**
+ * 보조 숨김: 한 묶음(축·문항) 안에서 숨긴 칸(null = 5명 미만 또는 응답 없음)이 정확히 1개면
+ * 합계(응답자 수)에서 빼서 되짚을 수 있으므로, 보이는 칸 중 가장 작은 칸도 함께 숨긴다.
+ * 숨긴 칸이 0개이거나 2개 이상이면 그대로.
+ */
+export function suppressComplement(values: readonly (number | null)[]): (number | null)[] {
+  const out = [...values];
+  if (out.filter((v) => v === null).length !== 1) return out;
+  let min = -1;
+  out.forEach((v, i) => {
+    if (v !== null && (min < 0 || v < (out[min] as number))) min = i;
+  });
+  if (min >= 0) out[min] = null;
+  return out;
 }

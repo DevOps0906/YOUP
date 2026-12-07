@@ -97,6 +97,7 @@ describe('오케스트레이터', () => {
     ]);
     const out = await executeApproved(d);
     expect(out).toMatchObject({ executed: 1, failed: 1 });
+    expect(f.find("where status = 'approved' and kind in").at(-1)?.text).toContain('for update skip locked');
     expect(f.find('update events set status')[0]?.values).toEqual([EV, 'org', 'op']);
     expect(f.find("update event_previews set status = 'approved'")[0]?.values).toEqual([EV]);
     expect(f.find('update agent_proposals').map((c) => c.values)).toEqual([

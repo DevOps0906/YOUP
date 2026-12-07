@@ -1,4 +1,4 @@
-import type { Db } from '../db';
+import { withTx, type Db } from '../db';
 import type { EmbeddingProvider } from '../providers/embeddings';
 import { withBudget, type LlmProvider, type LlmRequest, type LlmResult } from '../providers/llm';
 
@@ -203,12 +203,19 @@ export async function executeApproved(deps: AgentDeps): Promise<{ summary: strin
   );
   if (!pending.rows[0]?.n) return null;
   return runAgent(deps, 'orchestrator', async () => {
-    const { db } = deps;
+    // 한 트랜잭션에서 행을 잠그고(skip locked) 처리한다: 워커가 여럿이어도 같은 제안을 두 번 실행하지 않는다
+    const { executed, failed } = await withTx(deps.db, (db) => executeLocked(db));
+    return { summary: `승인된 제안 실행 ${executed}건 · 실패 ${failed}건`, executed, failed };
+  });
+}
+
+async function executeLocked(db: Db): Promise<{ executed: number; failed: number }> {
     const { rows } = await db.query<ApprovedRow>(
       `select id::int as id, org_id, kind, payload, decided_by::text as decided_by from agent_proposals
         where status = 'approved' and kind in ('event_publish', 'preview_publish')
         order by decided_at nulls last, id
-        limit 20`,
+        limit 20
+        for update skip locked`,
     );
     let executed = 0;
     let failed = 0;
@@ -241,6 +248,6 @@ export async function executeApproved(deps: AgentDeps): Promise<{ summary: strin
       if (ok) executed++;
       else failed++;
     }
-    return { summary: `승인된 제안 실행 ${executed}건 · 실패 ${failed}건`, executed, failed };
-  });
+    return { executed, failed };
 }
+

@@ -8,8 +8,8 @@ import {
   CODE_WINDOW_MS,
   attendanceResult,
   checkinByCode,
-  codeAttemptsBlocked,
-  recordCodeFailure,
+  releaseCodeAttempt,
+  reserveCodeAttempt,
   resetCodeFailures,
 } from './checkin';
 import { authorizeKiosk } from './kiosk';
@@ -92,14 +92,22 @@ describe('코드 인증 (가짜 DB)', () => {
   const nowMs = step * 60_000 + 5_000;
   afterEach(() => resetCodeFailures());
 
-  function dbFor(calls: string[]) {
-    return fakeDb((text) => {
+  function dbFor(calls: string[], delayMs = 0) {
+    const db = fakeDb((text) => {
       calls.push(text);
       if (text.includes('select secret from qr_sites')) return [{ secret }];
       if (text.includes('do_checkin_code')) return [{ checkin_id: 'c-1', status: 'ok' }];
       if (text.includes('from checkins c join events e')) return [{ points: 1500, event_id: 'e-1', event_title: '전시' }];
       return [];
     });
+    if (!delayMs) return db;
+    // 실제 DB처럼 응답을 늦춰 동시 요청이 겹치게 한다
+    const query = db.query.bind(db);
+    db.query = (async (text: string, values?: unknown[]) => {
+      await new Promise((r) => setTimeout(r, delayMs));
+      return query(text, values);
+    }) as typeof db.query;
+    return db;
   }
 
   it('맞는 코드면 그 단계로 do_checkin_code를 부르고 원장 값을 돌려준다', async () => {
@@ -122,15 +130,39 @@ describe('코드 인증 (가짜 DB)', () => {
     await expect(checkinByCode(db, user, { site, code: siteCode(secret, site, step), deviceId: 'device-123' }, nowMs)).rejects.toBeInstanceOf(
       HttpError,
     );
-    expect(codeAttemptsBlocked(user, nowMs)).toBe(true);
-    expect(codeAttemptsBlocked(user, nowMs + CODE_WINDOW_MS + 1)).toBe(false);
+    expect(reserveCodeAttempt(user, nowMs)).toBe(false);
     expect(db.calls.some((c) => c.text.includes('do_checkin_code'))).toBe(false);
   });
 
+  it('동시 요청 20건: 한도(5) 초과분은 DB를 거치기 전에 RATE_LIMITED', async () => {
+    const db = dbFor([], 5);
+    const wrong = String((Number(siteCode(secret, site, step)) + 1) % 1_000_000).padStart(6, '0');
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        checkinByCode(db, user, { site, code: wrong, deviceId: 'device-123' }, nowMs).then(
+          () => 'ok',
+          (e: unknown) => (e as HttpError).code,
+        ),
+      ),
+    );
+    expect(results.filter((r) => r === 'CODE_INVALID')).toHaveLength(CODE_MAX_FAILURES);
+    expect(results.filter((r) => r === 'RATE_LIMITED')).toHaveLength(20 - CODE_MAX_FAILURES);
+    expect(db.calls.filter((c) => c.text.includes('select secret from qr_sites'))).toHaveLength(CODE_MAX_FAILURES);
+  });
+
+  it('맞는 코드는 예약을 되돌려 횟수에 들어가지 않는다', async () => {
+    const db = dbFor([]);
+    for (let i = 0; i < CODE_MAX_FAILURES + 2; i++) {
+      await checkinByCode(db, user, { site, code: siteCode(secret, site, step), deviceId: 'device-123' }, nowMs);
+    }
+    expect(reserveCodeAttempt(user, nowMs)).toBe(true);
+  });
+
   it('제한 창이 지나면 다시 센다', () => {
-    recordCodeFailure(user, 0);
-    recordCodeFailure(user, CODE_WINDOW_MS + 1);
-    expect(codeAttemptsBlocked(user, CODE_WINDOW_MS + 2)).toBe(false);
+    for (let i = 0; i < CODE_MAX_FAILURES; i++) expect(reserveCodeAttempt(user, 0)).toBe(true);
+    expect(reserveCodeAttempt(user, 0)).toBe(false);
+    expect(reserveCodeAttempt(user, CODE_WINDOW_MS + 1)).toBe(true);
+    releaseCodeAttempt(user);
   });
 });
 

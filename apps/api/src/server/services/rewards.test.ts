@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PIN_LOCK_MINUTES, PIN_MAX_FAILS, hashPin, isLocked, nextPinState, verifyPin } from '../pin';
-import { draftSentences, toCsv } from './reports';
+import { draftSentences, looksLikeFormula, toCsv } from './reports';
+import { suppressComplement, userTag } from './rewards';
 
 const DEMO_HASH = 'scrypt$a1b2c3d4e5f60718293a4b5c6d7e8f90$314165da5e380fb99c64855421d1164eb872804855b4df25c03ce18828b48750';
 
@@ -56,6 +57,37 @@ describe('CSV', () => {
     ]);
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv).toBe('\uFEFFa,"b,c"\r\n\'=1+1,"say ""hi"""\r\n\'-3,"줄\n바꿈"\r\n');
+  });
+});
+
+describe('CSV 수식 주입 (앞 공백·전각)', () => {
+  it.each([' =1+1', '\t+SUM(A1)', '\u3000@cmd', '＝1+1', '＋1', '－1', '＠x', '  -2'])('%j → 앞에 \'', (v) => {
+    expect(looksLikeFormula(v)).toBe(true);
+    expect(toCsv([[v]])).toMatch(/^\uFEFF"?'/);
+  });
+  it('보통 글은 그대로', () => {
+    expect(looksLikeFormula('points.hold')).toBe(false);
+    expect(toCsv([['a b']])).toBe('\uFEFFa b\r\n');
+  });
+});
+
+describe('보조 숨김', () => {
+  it('숨긴 칸이 1개면 보이는 가장 작은 칸도 숨긴다', () => {
+    expect(suppressComplement([12, null, 7, 30])).toEqual([12, null, null, 30]);
+  });
+  it('숨긴 칸이 0개·2개 이상이면 그대로', () => {
+    expect(suppressComplement([12, 7])).toEqual([12, 7]);
+    expect(suppressComplement([null, null, 7])).toEqual([null, null, 7]);
+    expect(suppressComplement([null])).toEqual([null]);
+  });
+});
+
+describe('청년 태그', () => {
+  it('HMAC 키에 따라 달라지고 U-XXXX 4자리', () => {
+    const id = '00000000-0000-0000-0000-000000000101';
+    expect(userTag(id, 'k1')).toMatch(/^U-[0-9A-F]{4}$/);
+    expect(userTag(id, 'k1')).toBe(userTag(id.toUpperCase(), 'k1'));
+    expect(userTag(id, 'k1')).not.toBe(userTag(id, 'k2'));
   });
 });
 

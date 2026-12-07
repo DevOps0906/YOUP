@@ -9,7 +9,8 @@ import {
 } from '@youp/core/contracts/rewards';
 import type { Operator } from '../auth';
 import { iso, type Db } from '../db';
-import { monthPointTotals, type MonthPointTotals } from './rewards';
+import { anonIdSecret } from '../env';
+import { monthPointTotals, suppressComplement, userTag, type MonthPointTotals } from './rewards';
 
 /**
  * 명세 12 — 성과 리포트 · 감사 로그.
@@ -149,9 +150,15 @@ export async function getReport(db: Db, op: Operator, monthParam: string | undef
        from v_org_stage_checkins where org_id = $1 and month = $2::date`,
     [op.orgId, start],
   );
-  const stages = [0, 1, 2, 3, 4].map((stage) => {
+  const rawStages = [0, 1, 2, 3, 4].map((stage) => {
     const r = stageRows.rows.find((s) => s.stage === stage);
     return { stage, participants: r?.participants ?? null, checkins: r?.checkins ?? null };
+  });
+  // 보조 숨김 (숨긴 칸이 1개면 가장 작은 칸도) — 숨긴 단계는 인증 수도 숨긴다
+  const shownPeople = suppressComplement(rawStages.map((s) => s.participants));
+  const stages = rawStages.map((s, i) => {
+    const people = shownPeople[i] ?? null;
+    return { stage: s.stage, participants: people, checkins: people === null ? null : s.checkins };
   });
 
   const points = await monthPointTotals(db, op.orgId, start);
@@ -211,12 +218,8 @@ const AUDIT_WHERE = `org_id = $1
    and ($3::text = 'all' or level::text = $3)
    and ($4::text is null or position(lower($4) in lower(action)) > 0)`;
 
-/** 청년 ID(주체 youth · 대상 user)는 원장 뷰와 같은 U-XXXX로만 보인다 */
-const AUDIT_COLUMNS = `id::int as id, at, actor_type::text as actor_type,
-   case when actor_type = 'youth' then 'U-' || upper(substr(md5(actor_id), 1, 4)) else actor_id end as actor_id,
-   level::text as level, action, target_type,
-   case when target_type = 'user' and target_id is not null then 'U-' || upper(substr(md5(target_id), 1, 4)) else target_id end as target_id,
-   result`;
+const AUDIT_COLUMNS = `id::int as id, at, actor_type::text as actor_type, actor_id,
+   level::text as level, action, target_type, target_id, result`;
 
 type AuditDbRow = {
   id: number;
@@ -234,21 +237,25 @@ function auditParams(op: Operator, f: AuditFilter): unknown[] {
   return [op.orgId, f.actor, f.level, f.q ? f.q : null];
 }
 
-function toAuditRow(r: AuditDbRow): AuditRow {
+/**
+ * 청년 ID(주체 youth · 대상 user)는 api에서 HMAC 태그 U-XXXX로 바꾼다(원장과 같은 태그).
+ * 운영자·에이전트·시스템 ID는 그대로.
+ */
+function toAuditRow(r: AuditDbRow, secret: string): AuditRow {
   return {
     id: r.id,
     at: iso(r.at),
     actorType: r.actor_type,
-    actorId: r.actor_id,
+    actorId: r.actor_type === 'youth' ? userTag(r.actor_id, secret) : r.actor_id,
     level: r.level,
     action: r.action,
     targetType: r.target_type,
-    targetId: r.target_id,
+    targetId: r.target_type === 'user' && r.target_id ? userTag(r.target_id, secret) : r.target_id,
     result: r.result,
   };
 }
 
-export async function listAudit(db: Db, op: Operator, f: AuditFilter, page: number): Promise<AdminAuditResponse> {
+export async function listAudit(db: Db, op: Operator, f: AuditFilter, page: number, secret: string = anonIdSecret()): Promise<AdminAuditResponse> {
   const params = auditParams(op, f);
   const total = await db.query<{ n: number }>(`select count(*)::int as n from audit_log where ${AUDIT_WHERE}`, params);
   const { rows } = await db.query<AuditDbRow>(
@@ -256,7 +263,7 @@ export async function listAudit(db: Db, op: Operator, f: AuditFilter, page: numb
       order by at desc, id desc limit ${AUDIT_PAGE_SIZE} offset $5`,
     [...params, (page - 1) * AUDIT_PAGE_SIZE],
   );
-  return { page, pageSize: AUDIT_PAGE_SIZE, total: total.rows[0]?.n ?? 0, items: rows.map(toAuditRow) };
+  return { page, pageSize: AUDIT_PAGE_SIZE, total: total.rows[0]?.n ?? 0, items: rows.map((r) => toAuditRow(r, secret)) };
 }
 
 export const AUDIT_EXPORT_LIMIT = 10_000;
@@ -264,7 +271,7 @@ export const AUDIT_EXPORT_LIMIT = 10_000;
 export const AUDIT_CSV_HEADER = ['시각(서울)', '주체 유형', '주체', '등급', '동작', '대상 유형', '대상', '결과'];
 
 /** CSV 내보내기. 내보낸 일도 감사 로그에 남긴다(운영자 · L0). */
-export async function exportAudit(db: Db, op: Operator, f: AuditFilter): Promise<string> {
+export async function exportAudit(db: Db, op: Operator, f: AuditFilter, secret: string = anonIdSecret()): Promise<string> {
   const { rows } = await db.query<AuditDbRow & { at_local: string }>(
     `select ${AUDIT_COLUMNS}, to_char(at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI:SS') as at_local
        from audit_log where ${AUDIT_WHERE}
@@ -278,17 +285,27 @@ export async function exportAudit(db: Db, op: Operator, f: AuditFilter): Promise
   );
   return toCsv([
     AUDIT_CSV_HEADER,
-    ...rows.map((r) => [r.at_local, r.actor_type, r.actor_id, r.level, r.action, r.target_type ?? '', r.target_id ?? '', r.result]),
+    ...rows.map((r) => {
+      const a = toAuditRow(r, secret);
+      return [r.at_local, a.actorType, a.actorId, a.level, a.action, a.targetType ?? '', a.targetId ?? '', a.result];
+    }),
   ]);
+}
+
+/** 앞 공백·탭·줄바꿈을 지운 뒤 첫 글자가 수식 시작(= + - @, 전각 ＝ ＋ － ＠)이면 위험한 칸 */
+const FORMULA_START = /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/;
+
+export function looksLikeFormula(raw: string): boolean {
+  return FORMULA_START.test(raw.replace(/^[\s\u3000]+/, ''));
 }
 
 /**
  * RFC 4180 CSV + UTF-8 BOM(한글 Excel) + CRLF.
- * 수식으로 읽힐 수 있는 칸(= + - @ 탭 CR로 시작)은 앞에 '를 붙인다(CSV 수식 주입 방지).
+ * 수식으로 읽힐 수 있는 칸은 앞에 '를 붙인다(CSV 수식 주입 방지). 탭·CR로 시작하는 칸도 같다.
  */
 export function toCsv(rows: readonly (readonly string[])[]): string {
   const cell = (raw: string) => {
-    const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    const v = looksLikeFormula(raw) || /^[\t\r]/.test(raw) ? `'${raw}` : raw;
     return /[",\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
   };
   return `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;

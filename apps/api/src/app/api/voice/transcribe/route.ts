@@ -3,15 +3,12 @@ import { requireYouth } from '../../../../server/auth';
 import { getPool } from '../../../../server/db';
 import { HttpError } from '../../../../server/errors';
 import { json, preflight, route } from '../../../../server/http';
-import { checkAudio, maskPersonalInfo, tidyTranscript, voiceRateLimiter } from '../../../../server/services/voice';
+import { checkAudio, finalizeTranscript, readVoiceForm, voiceRateLimiter } from '../../../../server/services/voice';
 import { selectStt } from '../../../../server/stt';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const OPTIONS = preflight;
-
-/** multipart 머리·필드 여유분 */
-const FORM_OVERHEAD = 64 * 1024;
 
 /**
  * 음성 소감 받아쓰기(명세 13 V1 · ADR 0007).
@@ -21,15 +18,7 @@ export const POST = route({ name: 'POST /api/voice/transcribe' }, async (req) =>
   const { userId } = await requireYouth(req, getPool());
   if (!voiceRateLimiter.take(userId)) throw new HttpError('RATE_LIMITED');
 
-  const declared = Number(req.headers.get('content-length') ?? '0');
-  if (declared > VOICE_LIMITS.maxBytes + FORM_OVERHEAD) throw new HttpError('AUDIO_TOO_LONG');
-
-  let form: FormData;
-  try {
-    form = await req.formData();
-  } catch {
-    throw new HttpError('AUDIO_INVALID');
-  }
+  const form = await readVoiceForm(req);
   const fields = VoiceTranscribeFields.safeParse({ durationSec: form.get('durationSec') ?? undefined, consent: form.get('consent') ?? undefined });
   if (form.get('consent') !== '1') throw new HttpError('CONSENT_REQUIRED');
   if (!fields.success) throw new HttpError('BAD_REQUEST');
@@ -41,7 +30,7 @@ export const POST = route({ name: 'POST /api/voice/transcribe' }, async (req) =>
   const audio = checkAudio({ bytes: new Uint8Array(await file.arrayBuffer()), type: file.type, declaredSec: fields.data.durationSec });
   const stt = selectStt();
   const raw = await stt.transcribe(audio);
-  const { text, masked } = maskPersonalInfo(tidyTranscript(raw));
+  const { text, masked } = finalizeTranscript(raw);
   if (!text) throw new HttpError('AUDIO_INVALID');
 
   console.info('[api] voice transcribed', {
@@ -52,6 +41,6 @@ export const POST = route({ name: 'POST /api/voice/transcribe' }, async (req) =>
     chars: text.length,
     masked,
   });
-  const body: VoiceTranscribeResponse = { text: tidyTranscript(text), durationSec: audio.durationSec, provider: stt.name, masked };
+  const body: VoiceTranscribeResponse = { text, durationSec: audio.durationSec, provider: stt.name, masked };
   return json(body);
 });

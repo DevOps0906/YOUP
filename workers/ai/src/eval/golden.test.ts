@@ -13,6 +13,10 @@ interface GoldenCase {
   expect: 'pass' | 'fallback';
   expectError?: string;
   notice?: number;
+  /** 골든 셋 안에 적은 원문(인젝션 사례 등). 있으면 notice보다 우선 */
+  rawNotice?: string;
+  expectNote?: string;
+  expectTitle?: string;
   output?: unknown;
   rawText?: string;
 }
@@ -26,10 +30,10 @@ const notices = loadFixtureNotices();
 
 function judge(c: GoldenCase) {
   const output = c.rawText !== undefined ? extractJson(c.rawText) : c.output;
-  const notice = notices[c.notice ?? 0]!;
+  const rawText = c.rawNotice ?? notices[c.notice ?? 0]!.rawText;
   if (c.task === 'recommend') return validateRecommend(output, golden.recommendFixture.candidates);
-  if (c.task === 'preview') return validatePreview(output, notice.rawText);
-  return validateCollect(output, parseNotice(notice.rawText));
+  if (c.task === 'preview') return validatePreview(output, rawText);
+  return validateCollect(output, parseNotice(rawText));
 }
 
 describe('골든 셋', () => {
@@ -47,6 +51,10 @@ describe('골든 셋', () => {
     const v = judge(c);
     if (c.expect === 'pass') {
       expect(v).toMatchObject({ ok: true });
+      if (v.ok && 'notes' in v) {
+        if (c.expectNote) expect(v.notes).toContain(c.expectNote);
+        if (c.expectTitle) expect(v.value.title).toBe(c.expectTitle);
+      }
     } else {
       expect(v.ok).toBe(false);
       if (!v.ok && c.expectError) expect(v.errors).toContain(c.expectError);

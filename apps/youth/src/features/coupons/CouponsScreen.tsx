@@ -101,12 +101,14 @@ export function CouponsScreen() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ id: string; text: string } | null>(null);
+  // 화면에 들어올 때 한 번 만든 키 + 쿠폰 ID → 같은 쿠폰을 다시 눌러도(재시도·두 번 누름) 한 장만 발급
+  const [attemptKey] = useState(() => crypto.randomUUID());
 
   const redeem = async (item: Item) => {
     setBusy(true);
     setFailure(null);
     try {
-      const res = await rewardsApi.redeem({ couponId: item.couponId });
+      const res = await rewardsApi.redeem({ couponId: item.couponId }, `${attemptKey}:${item.couponId}`);
       router.push(`/me/coupons/pass?id=${encodeURIComponent(res.issueId)}`);
     } catch (err) {
       if (handleAuthError(err)) return;
