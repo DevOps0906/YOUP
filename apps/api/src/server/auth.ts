@@ -53,11 +53,13 @@ export async function requireUser(req: Request, env: Env = readEnv()): Promise<A
 
 /** 탈퇴(profiles.deleted_at 있음)한 사용자는 인증 실패로 본다. 프로필이 아직 없으면 통과(경로가 판단). */
 export async function assertNotDeleted(db: Db, userId: string): Promise<void> {
+  // auth.users에 없는 사용자(메모리 DB 초기화 뒤 남은 예전 토큰 등)와 탈퇴한 사용자는 401 → 다시 로그인.
+  // 프로필이 아직 없는 신규 사용자는 통과(deleted=false).
   const { rows } = await db.query<{ deleted: boolean }>(
-    `select deleted_at is not null as deleted from profiles where id = $1`,
+    `select p.deleted_at is not null as deleted from auth.users u left join profiles p on p.id = u.id where u.id = $1`,
     [userId],
   );
-  if (rows[0]?.deleted) throw new HttpError('UNAUTHORIZED');
+  if (!rows[0] || rows[0].deleted) throw new HttpError('UNAUTHORIZED');
 }
 
 /** 청년 경로 공통: 토큰 확인 + 탈퇴 여부 확인 */
@@ -88,7 +90,11 @@ export async function requireOperator(db: Db, userId: string, opts: { roles?: re
     [userId],
   );
   const row = rows[0];
-  if (!row) throw new HttpError('FORBIDDEN');
+  if (!row) {
+    // DB에 없는 사용자(메모리 DB 초기화 뒤 남은 예전 토큰 등)는 401 → 콘솔이 로그인 화면으로 보낸다
+    const known = await db.query(`select 1 from auth.users where id = $1`, [userId]);
+    throw new HttpError(known.rowCount ? 'FORBIDDEN' : 'UNAUTHORIZED');
+  }
   if (opts.roles && !opts.roles.includes(row.role)) throw new HttpError('FORBIDDEN');
   return { userId, orgId: row.org_id, role: row.role };
 }
