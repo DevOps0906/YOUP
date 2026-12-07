@@ -17,6 +17,14 @@
 | task-009a | 명세 01 테스트용 mock 소셜 로그인 (청년 4개 제공사 · 운영자 역할 선택, Supabase 호환 JWT 발급) | M0 | `docs/specs/01-auth.md` | 높음 | 하위 에이전트 ×3 | 완료 (DB 연동 확인 전) |
 | task-009 | 명세 01 실제 소셜 로그인 (Supabase Auth · 카카오 → 나머지) — mock 교체 | M0~ | `docs/specs/01-auth.md` | 높음 | builder | 대기 (실계정·Supabase 필요) |
 | task-010 | `apps/console` 웹 골격 · `packages/{core,supabase}` | M0 2주 | 명세 11 · ADR 0002 | 보통 | builder | 완료 (task-003·012에 흡수) |
+| task-020 | 웨이브 C 준비: 공용 파일 선정리(에러 코드·클라이언트 분리·사이드바 경로·시연 시드 분리), PGlite DB 테스트(`pnpm --filter @youp/db test`), ai-worker 패키지 틀, ADR 0008 | M1 | — | 보통 | 팀장 | 완료 |
+| task-021 | 레인 DB: 0002 마이그레이션 (ADR 0008 + 7-1 + 보안 2건) + `tests/test_0002.sql` | M1 | ADR 0008 · 기획서 7-1 | 높음 | 하위 에이전트 | 진행 |
+| task-022 | 레인 S: 명세 02 첫 화면 완성 · 03 MBTI·생활 설문·상태 체크 · 콘솔 설문 집계 | M3 | 명세 02·03 | 보통 | 하위 에이전트 | 진행 |
+| task-023 | 레인 T: 명세 06 이동 비용·신청 · 09 다음 걸음·다이어리 · 콘솔 단계·사다리(읽기 전용) | M3 | 명세 06·09 | 보통 | 하위 에이전트 | 진행 |
+| task-024 | 레인 AI: ai-worker(LLM 공급자 추상화 + 키 없을 때 결정적 mock) · 수집·미리보기 초안·RAG 추천·추천 이유 · 콘솔 행사·미션·AI 에이전트 | M2 | 기획서 9장 · 명세 04·05 | 높음 | 하위 에이전트 | 진행 |
+| task-025 | 레인 V: 명세 13 V1 음성 소감 (녹음 → `/api/voice/transcribe`, 키 없을 때 mock STT, 음성 미보관) | M3 | 명세 13 · ADR 0007 | 높음 | 하위 에이전트 | 진행 |
+| task-026 | 레인 P: 명세 10 쿠폰(교환·PIN 사용) · 12 포인트·예산·리포트·감사 로그 (0002 후) | M3 | 명세 10·12 | 높음 | 하위 에이전트 | 대기 (task-021 후) |
+| task-027 | 레인 Q: 명세 07 6자리 코드 인증 · 키오스크 기기 인증(`kiosk_devices`) · 보류 확인 요청 (0002 후) | M1 | 명세 07 · ADR 0008 | 높음 | 하위 에이전트 | 대기 (task-021 후) |
 | task-017 | 시연용 메모리 DB(`DB_MODE=memory`, PGlite) + 시연 데이터 + API 흐름 점검 스크립트 + 브라우저 E2E 시연 | M1 | 사용자 요청(외부 DB 없이 시연) | 보통 | 팀장 | 완료 (통합 중 실제 버그 1건 수정: mock 로그인 42P08) |
 | task-014 | 명세 13 V0 음성으로 듣기 (`toSpeechText` · 브라우저 TTS · 듣기 버튼 · 음성 설정) | M1 | `docs/specs/13-voice.md` · ADR 0007 | 낮음 | 팀장 + 하위 에이전트 | 진행 |
 | task-015 | 명세 13 V1 음성 소감 (녹음 → `/api/voice/transcribe` → 확인 후 저장, 음성 미보관) + STT 비교(CER·지연·비용) | M3 | 명세 13 · AI_Voice D14·D31·D32·D43 | 높음 | builder | 대기 (STT 선택 필요) |

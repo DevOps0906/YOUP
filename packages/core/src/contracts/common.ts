@@ -21,6 +21,18 @@ export const ErrorCode = z.enum([
   'ALREADY_SUBMITTED',
   'DAILY_CAP_REACHED',
   'INSUFFICIENT_POINTS',
+  // 명세 03·06·09·10·12·13 (갈래 병렬 작업 전에 미리 정의)
+  'ALREADY_APPLIED',
+  'NOT_APPLIED',
+  'COUPON_UNAVAILABLE',
+  'PIN_INVALID',
+  'PIN_LOCKED',
+  'CODE_INVALID',
+  'AUDIO_INVALID',
+  'AUDIO_TOO_LONG',
+  'CONSENT_REQUIRED',
+  'RATE_LIMITED',
+  'UNAVAILABLE',
   'INTERNAL',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

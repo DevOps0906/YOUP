@@ -19,8 +19,26 @@ export interface ApiClientOptions {
   devUserId?: string;
 }
 
-/** 앱·콘솔이 함께 쓰는 api 클라이언트. 응답은 zod 계약으로 검증한다. */
-export function createApiClient(opts: ApiClientOptions) {
+/**
+ * 요청 도우미. 기능별 클라이언트(`src/clients/<명세 slug>.ts`)는 이것을 받아 만든다:
+ * `export const createSurveyApi = ({ request, q }: Requester) => ({ ... })`
+ */
+export function createRequester(opts: ApiClientOptions) {
+  async function send(method: string, path: string, init: { body?: BodyInit; headers?: Record<string, string> }) {
+    const headers: Record<string, string> = { accept: 'application/json', ...init.headers };
+    const token = await opts.getToken?.();
+    if (token) headers.authorization = `Bearer ${token}`;
+    else if (opts.devUserId) headers['x-dev-user'] = opts.devUserId;
+    const res = await fetch(`${opts.baseUrl.replace(/\/$/, '')}${path}`, { method, headers, body: init.body });
+    const json: unknown = await res.json().catch(() => null);
+    if (!res.ok) {
+      const err = c.ApiError.safeParse(json);
+      if (err.success) throw new ApiRequestError(err.data.error.code, err.data.error.message, res.status);
+      throw new ApiRequestError('INTERNAL', `HTTP ${res.status}`, res.status);
+    }
+    return json;
+  }
+
   async function request<S extends z.ZodType>(
     schema: S,
     method: string,
@@ -28,32 +46,44 @@ export function createApiClient(opts: ApiClientOptions) {
     body?: unknown,
     extraHeaders?: Record<string, string>,
   ): Promise<z.infer<S>> {
-    const headers: Record<string, string> = { accept: 'application/json', ...extraHeaders };
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    const headers = { ...extraHeaders, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
+    return schema.parse(await send(method, path, { body: body === undefined ? undefined : JSON.stringify(body), headers }));
+  }
+
+  /** multipart 업로드 (음성 등). content-type은 브라우저가 정한다 */
+  async function upload<S extends z.ZodType>(schema: S, path: string, form: FormData): Promise<z.infer<S>> {
+    return schema.parse(await send('POST', path, { body: form }));
+  }
+
+  /** 응답이 JSON이 아닌 파일(CSV·PDF) 받기 */
+  async function download(path: string): Promise<Blob> {
+    const headers: Record<string, string> = {};
     const token = await opts.getToken?.();
     if (token) headers.authorization = `Bearer ${token}`;
     else if (opts.devUserId) headers['x-dev-user'] = opts.devUserId;
-
-    const res = await fetch(`${opts.baseUrl.replace(/\/$/, '')}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const json: unknown = await res.json().catch(() => null);
+    const res = await fetch(`${opts.baseUrl.replace(/\/$/, '')}${path}`, { headers });
     if (!res.ok) {
-      const err = c.ApiError.safeParse(json);
-      if (err.success) throw new ApiRequestError(err.data.error.code, err.data.error.message, res.status);
-      throw new ApiRequestError('INTERNAL', `HTTP ${res.status}`, res.status);
+      const err = c.ApiError.safeParse(await res.json().catch(() => null));
+      throw new ApiRequestError(err.success ? err.data.error.code : 'INTERNAL', `HTTP ${res.status}`, res.status);
     }
-    return schema.parse(json);
+    return res.blob();
   }
 
-  const q = (params: Record<string, string | number | undefined>) => {
+  const q = (params: Record<string, string | number | boolean | undefined>) => {
     const s = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== undefined) s.set(k, String(v));
     const text = s.toString();
     return text ? `?${text}` : '';
   };
+
+  return { request, upload, download, q };
+}
+
+export type Requester = ReturnType<typeof createRequester>;
+
+/** 앱·콘솔이 함께 쓰는 api 클라이언트. 응답은 zod 계약으로 검증한다. */
+export function createApiClient(optsOrRequester: ApiClientOptions | Requester) {
+  const { request, q } = 'request' in optsOrRequester ? optsOrRequester : createRequester(optsOrRequester);
 
   return {
     auth: {

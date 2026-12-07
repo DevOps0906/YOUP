@@ -16,6 +16,17 @@ export const errorMessages: Record<ErrorCode, string> = {
   ALREADY_SUBMITTED: '이미 남긴 답이에요. 고마워요!',
   DAILY_CAP_REACHED: '오늘 받을 수 있는 포인트를 모두 받았어요.',
   INSUFFICIENT_POINTS: '포인트가 부족해요.',
+  ALREADY_APPLIED: '이미 신청했어요.',
+  NOT_APPLIED: '신청한 내역이 없어요.',
+  COUPON_UNAVAILABLE: '지금은 교환할 수 없는 쿠폰이에요.',
+  PIN_INVALID: '상점 확인 번호가 맞지 않아요.',
+  PIN_LOCKED: '확인 번호를 여러 번 틀렸어요. 잠시 후 다시 시도해 주세요.',
+  CODE_INVALID: '현장 화면의 6자리 코드를 다시 확인해 주세요.',
+  AUDIO_INVALID: '소리를 알아듣지 못했어요. 다시 말해 주세요.',
+  AUDIO_TOO_LONG: '1분 안으로 말해 주세요.',
+  CONSENT_REQUIRED: '말로 남기려면 먼저 안내를 확인해 주세요.',
+  RATE_LIMITED: '조금 뒤에 다시 시도해 주세요.',
+  UNAVAILABLE: '지금은 이 기능을 쓸 수 없어요. 화면에서 직접 해 주세요.',
   INTERNAL: '잠시 후 다시 시도해 주세요.',
 };
 

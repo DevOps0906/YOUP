@@ -36,7 +36,12 @@ async function boot(): Promise<Lite> {
   ];
   const started = Date.now();
   for (const f of files) await db.exec(readFileSync(resolve(dir, f), 'utf8'));
-  await db.exec(readFileSync(resolve(process.cwd(), 'demo/seed-demo.sql'), 'utf8'));
+  // 시연 데이터: demo/seed-demo.sql 다음 기능별 demo/seed-demo-<slug>.sql (이름순)
+  const demoDir = resolve(process.cwd(), 'demo');
+  const extra = readdirSync(demoDir).filter((n) => /^seed-demo-.+\.sql$/.test(n)).sort();
+  for (const f of ['seed-demo.sql', ...extra]) {
+    await db.exec(readFileSync(resolve(demoDir, f), 'utf8'));
+  }
   console.warn(`[api] DB_MODE=memory: 시연용 메모리 DB 준비 (${Date.now() - started}ms, 재시작하면 초기화)`);
   return db;
 }

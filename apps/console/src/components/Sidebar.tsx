@@ -33,14 +33,14 @@ interface NavItem {
 const items: NavItem[] = [
   { label: '현황', icon: LayoutDashboard, href: '/' },
   { label: '승인함', icon: Inbox, href: '/approvals', badge: true },
-  { label: '행사·미션', icon: CalendarDays },
-  { label: '단계·사다리 설정', icon: Layers },
-  { label: '포인트·예산', icon: Coins },
-  { label: '설문 응답 집계', icon: ClipboardList },
-  { label: 'AI 에이전트', icon: Bot },
+  { label: '행사·미션', icon: CalendarDays, href: '/events' },
+  { label: '단계·사다리 설정', icon: Layers, href: '/ladder' },
+  { label: '포인트·예산', icon: Coins, href: '/points' },
+  { label: '설문 응답 집계', icon: ClipboardList, href: '/surveys' },
+  { label: 'AI 에이전트', icon: Bot, href: '/agents' },
   { label: '음성 지원', icon: AudioLines, href: '/voice' },
-  { label: '성과 리포트', icon: FileText },
-  { label: '감사 로그', icon: ScrollText },
+  { label: '성과 리포트', icon: FileText, href: '/reports' },
+  { label: '감사 로그', icon: ScrollText, href: '/audit' },
 ];
 
 function normalize(path: string): string {

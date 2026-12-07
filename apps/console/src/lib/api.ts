@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiRequestError, createApiClient } from '@youp/core';
+import { ApiRequestError, createApiClient, createRequester } from '@youp/core';
 import { UNAUTHORIZED_EVENT, clearSession, session } from './session';
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
@@ -9,12 +9,15 @@ export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost
 /**
  * 세션 토큰이 있으면 Authorization으로 보낸다.
  * 토큰이 없을 때만 개발용 사용자 ID(x-dev-user, api AUTH_DEV_BYPASS=1에서만 인정)를 쓴다.
+ * 기능별 클라이언트는 `src/lib/api-<명세 slug>.ts`에서 `create<기능>Api(requester)`로 만든다 — 이 부분은 고치지 않는다.
  */
-export const api = createApiClient({
+export const requester = createRequester({
   baseUrl: API_BASE_URL,
   getToken: session.getToken,
   devUserId: process.env.NEXT_PUBLIC_DEV_OPERATOR_ID,
 });
+
+export const api = createApiClient(requester);
 
 /** 401이면 세션을 지우고 가드에 알린다(가드가 `/login`으로 보냄). 처리했으면 true. */
 export function handleUnauthorized(error: unknown): boolean {
