@@ -53,25 +53,20 @@ pnpm install
 
 ## 바로 시연하기 (외부 DB 없음)
 
-저장소 루트에서 아래 순서대로 실행합니다. 2~4는 터미널을 하나씩 따로 엽니다. 실제 DB(로컬 Supabase)로 볼 때는 **Docker Desktop을 먼저 실행**해 두세요(아래 ‘로그인 경로’의 안내 참고).
-
 | 순서 | 명령 | 포트 | 하는 일 |
 | --- | --- | --- | --- |
-| 1 | `pnpm install` | — | 의존성 설치 (처음 한 번) |
-| 2 | `pnpm --filter @youp/api dev` | 8000 | API 서버. `DB_MODE=memory`면 PGlite 메모리 DB에 마이그레이션·시드·시연 데이터를 넣고 시작 |
-| 3 | `pnpm --filter @youp/youth dev` | 3000 | 청년 앱 |
-| 4 | `pnpm --filter @youp/console dev` | 3001 | 기관 콘솔 · 현장 QR 화면 |
-| 5 | `node apps/api/demo/smoke.mjs` | — | (선택) API 흐름 자동 점검. 시연 데이터가 조금 바뀐다 |
+| 1 | `pnpm --filter @youp/youth dev` | 3000 | 청년 앱 |
+| 2 | `pnpm --filter @youp/console dev` | 3001 | 기관 콘솔 · 현장 QR 화면 |
 
-- `apps/api/.env.local`이 있으면 그 설정이 우선합니다. 실제 DB(로컬 Supabase)에 연결돼 있으면 메모리 DB 대신 그 DB를 씁니다.
+👉 **서버가 실행된 상태여야 바로 아래 [로그인 경로](#로그인-경로)의 링크가 활성화됩니다.** 서버가 꺼져 있으면 링크를 눌러도 페이지가 열리지 않습니다.
 
 ## 로그인 경로
 
-> **⚠️ 링크를 열기 전에 확인하세요**
-> 1. **Docker Desktop이 설치돼 있고 실행 중이어야 합니다.** 로컬 Supabase(DB)가 Docker 컨테이너로 돌기 때문에, Docker가 꺼져 있으면 api가 DB에 연결하지 못하고 화면에 데이터가 나오지 않습니다. 작업 표시줄의 Docker 고래 아이콘이 ‘Engine running’인지 보고, 터미널에서 `docker ps`에 `youp-supabase-db-1`이 보이면 준비된 것입니다. PC를 재부팅했다면 Docker Desktop을 먼저 켜세요(엔진이 뜨는 데 몇 분 걸릴 수 있음). 컨테이너가 없으면 [`infra/README.md`](infra/README.md)의 ‘로컬 개발’ 절 2번으로 띄웁니다.
-> 2. **개발 서버 3개(8000 · 3000 · 3001)가 켜져 있어야 합니다** — 위 ‘바로 시연하기’ 2~4번.
->
-> Docker가 없거나 설치할 수 없다면 → 아래 [Docker 없이 테스트하기](#docker-없이-테스트하기)대로 메모리 DB로 테스트할 수 있습니다.
+> [!CAUTION]
+> **반드시 서버가 돌아가는 상태여야 앱이 활성화됩니다.**
+> 청년 앱(3000) · 기관 콘솔(3001)과 함께 **API 서버(8000)도 켜져 있어야** 화면에 데이터가 나옵니다 — `pnpm --filter @youp/api dev`.
+> 실제 DB(로컬 Supabase)로 볼 때는 **Docker Desktop이 설치·실행 중**이고 `docker ps`에 `youp-supabase-db-1`이 보여야 합니다. 컨테이너가 없으면 [`infra/README.md`](infra/README.md)의 ‘로컬 개발’ 절 2번으로 띄웁니다.
+> Docker가 없다면 → [Docker 없이 테스트하기](#docker-없이-테스트하기)대로 메모리 DB로 테스트할 수 있습니다.
 
 로그인은 모두 테스트용 mock입니다(실계정 연결 전). 비밀번호는 없습니다.
 
@@ -139,6 +134,71 @@ Docker가 설치돼 있지 않아도 **메모리 DB 모드**로 앱 전체 흐�
 - api를 다시 켜면 데이터가 처음 상태로 돌아갑니다. 브라우저에 남은 예전 로그인은 자동으로 풀리고 로그인 화면으로 갑니다.
 - E2E는 이미 켜져 있는 서버(8000·3000·3001)를 그대로 씁니다. 메모리 DB로 확인하려면 A의 2번처럼 `.env.local`을 치운 상태에서 돌리세요. E2E를 두 개 동시에 돌리면 결과 폴더가 충돌합니다.
 - Docker가 있어야만 하는 것: `infra/docker/scripts/db-test.sh`(빈 Postgres에 적용 테스트)와 실제 Supabase 연결. 이 둘은 GitHub CI에서도 돌므로 PR에서 확인됩니다.
+
+## DB 구조와 흐름
+
+### 1. DB가 준비되는 순서
+
+```mermaid
+flowchart TD
+  classDef choice fill:#FDEBD0,stroke:#8A4B00,color:#1B2435
+  classDef db fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef mig fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef app fill:#F4F6FA,stroke:#68717F,color:#1B2435
+
+  START["pnpm --filter @youp/api dev"]:::app --> Q{"apps/api/.env.local 에<br/>DB_MODE=postgres ?"}:::choice
+  Q -- "아니오 · Docker 불필요" --> MEM[("메모리 DB · PGlite<br/>api를 켤 때마다 새로 만듦")]:::db
+  Q -- "예 · Docker 필요" --> SB[("로컬 Supabase · Postgres 17<br/>+ Auth · PostgREST · Realtime")]:::db
+
+  MEM --> M1
+  SB -- "migrate 컨테이너<br/>(적용한 파일은 건너뜀)" --> M1
+
+  subgraph MIG["마이그레이션 · packages/db/supabase/migrations"]
+    M1["0001 기본 구조<br/>기관 · 청년 프로필 · 행사 · QR · 체크인<br/>포인트 원장 · 쿠폰 · 감사 로그 · RLS"]:::mig
+    M2["0002 MVP 규칙<br/>6자리 코드 · 키오스크 기기 · 보류 · 오류 코드"]:::mig
+    M3["0003 보안 강화<br/>함수 실행 권한 · 쿠폰 멱등 키"]:::mig
+    M4["0004 실시간 알림<br/>pg_notify 트리거 · Realtime 발행"]:::mig
+    M5["0005 리포트 제출<br/>submit_report · L2 감사 기록"]:::mig
+    M6["0006 Supabase 호환<br/>pgcrypto 경로"]:::mig
+    M1 --> M2 --> M3 --> M4 --> M5 --> M6
+  end
+
+  M6 -- "메모리 DB: 자동<br/>Supabase: infra/README 4번" --> SEED["seed.sql<br/>설문 · 포인트 규칙 · 기본 값"]:::mig
+  SEED --> DEMO["apps/api/demo/seed-demo*.sql<br/>시연 기관 · 행사 · 청년 · 쿠폰"]:::mig
+  DEMO --> READY["api 준비 완료 → 앱 · 콘솔 사용"]:::app
+```
+
+### 2. 데이터가 흐르는 길
+
+```mermaid
+flowchart LR
+  classDef ui fill:#E2F2EF,stroke:#09796D,color:#1B2435
+  classDef con fill:#EAF0FA,stroke:#1F5BD8,color:#1B2435
+  classDef srv fill:#F4F6FA,stroke:#68717F,color:#1B2435
+  classDef db fill:#FDEBD0,stroke:#8A4B00,color:#1B2435
+
+  YA["청년 앱 :3000<br/>가입 · 추천 · 신청 · QR 인증 · 쿠폰"]:::ui
+  KQ["현장 QR 화면<br/>1분마다 바뀌는 QR"]:::con
+  API["API :8000<br/>요청 검증 (zod 계약)"]:::srv
+  FN["DB 함수<br/>do_checkin · stamp_attendance<br/>award_points · redeem_coupon<br/>decide_* · submit_report"]:::db
+  TB[("개인 테이블 · RLS<br/>profiles · checkins<br/>points_ledger · coupon_issues")]:::db
+  VW[("집계 뷰 · 5명 미만 숨김<br/>v_org_* · audit_log")]:::db
+  NT["알림<br/>pg_notify · Realtime"]:::srv
+  CO["기관 콘솔 :3001<br/>현황 · 승인함 · 리포트 · 유저 관리"]:::con
+
+  YA -- "요청" --> API
+  KQ -- "QR 토큰 요청" --> API
+  API -- "포인트·인증·쿠폰 쓰기는<br/>DB 함수로만" --> FN
+  FN --> TB
+  TB --> VW
+  TB -- "체크인·보류·제안 변경" --> NT
+  NT -- "SSE (/api/admin/live)" --> CO
+  VW -- "API로 읽기" --> CO
+```
+
+- 포인트 금액·한도·인증 판정은 앱 코드가 아니라 **DB 함수 안에서만** 계산합니다.
+- 콘솔은 청년 개인 데이터를 직접 보지 않고 **집계 뷰와 익명 ID(U-XXXX)** 만 봅니다.
+- 자세한 테이블 구조는 [개발 기획서 7장](docs/YOUP_개발기획서.md)과 `packages/db/supabase/migrations/`에 있습니다.
 
 ## 화면 형태
 
