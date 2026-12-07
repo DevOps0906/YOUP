@@ -2,28 +2,87 @@
 
 문화예술로 나서고, 동네에서 이어지는 첫걸음 — 청년 앱 · 기관 콘솔 · AI 에이전트.
 
-MVP 핵심 흐름(청년 앱 · 기관 콘솔 · API)이 들어 있습니다. 외부 DB 없이 바로 시연할 수 있습니다.
+MVP 핵심 흐름(청년 앱 · 기관 콘솔 · API)이 들어 있습니다. 외부 DB·실계정 없이 mock 데이터로 바로 시연할 수 있습니다.
 
 ## 바로 시연하기 (외부 DB 없음)
 
 ```powershell
 pnpm install
 pnpm --filter @youp/api dev       # :8000 — DB_MODE=memory: PGlite 메모리 DB에 마이그레이션·시드·시연 데이터 적용
-pnpm --filter @youp/youth dev     # :3000 — /signup에서 아무 제공사 → 테스트 계정 이름 입력
-pnpm --filter @youp/console dev   # :3001 — /login에서 역할(관리자·담당자·보기 전용) 선택
-node apps/api/demo/smoke.mjs      # API 흐름 18단계 자동 점검
+pnpm --filter @youp/youth dev     # :3000 — 청년 앱
+pnpm --filter @youp/console dev   # :3001 — 기관 콘솔 · 현장 QR 화면
+node apps/api/demo/smoke.mjs      # API 흐름 자동 점검 (시연 데이터가 조금 바뀐다)
 ```
 
-| 확인할 것 | 방법 |
+## 로그인 경로
+
+로그인은 모두 테스트용 mock입니다(실계정 연결 전). 비밀번호는 없습니다.
+
+| 화면 | 주소 | 로그인 방법 |
+| --- | --- | --- |
+| 청년 앱 | http://localhost:3000/signup | 아무 제공사(카카오·네이버·구글·애플) → 테스트 계정 이름 입력. 처음이면 가입 + 가입 포인트 |
+| 기관 콘솔 | http://localhost:3001/login | 역할 선택: 관리자(admin) · 담당자(manager) · 보기 전용(viewer) |
+| 현장 QR 화면 | http://localhost:3001/kiosk/qr/?site=00000000-0000-0000-0000-0000000000e1 | 로그인 없음 — 처음 열 때 기기 키 `demo-kiosk` 입력 |
+| 모바일 승인함 | http://localhost:3001/m/approvals | 기관 콘솔과 같은 로그인 |
+
+- api를 다시 켜면 메모리 DB가 처음 상태로 돌아갑니다. 예전 로그인은 자동으로 풀리고 로그인 화면으로 이동합니다.
+- QR 인증: 현장 QR 화면 아래의 QR 내용을 청년 앱 `/checkin`의 ‘QR 내용 직접 입력’에 넣습니다. 위치 확인(50m)은 PC 크롬 개발자 도구 → Sensors에서 위치를 37.5012, 127.0371로 바꿉니다. 위치가 안 되면 현장 화면의 6자리 코드로도 인증할 수 있습니다.
+- 메모리 DB·mock 로그인은 `DB_MODE=memory`이고 운영이 아닐 때만 켜집니다. 실제 DB는 `apps/api/.env.local`에 `DB_MODE=postgres`와 `DATABASE_URL`.
+
+## 화면 형태
+
+화면은 디자인 시안을 기준으로 합니다([UI 디자인 명세](docs/design/UI_디자인_명세.md)). 아래는 시연 데이터로 찍은 실제 화면입니다.
+
+### 1. 기본 앱형 — 청년 앱 (모바일, 청록 `#09796D`)
+
+아래 탭 5개(홈 · 탐색 · 인증 · 기록 · 내 정보). 한 화면에 할 일 하나, 큰 글씨와 44px 이상 터치 영역.
+
+| 가입 | 첫 화면 | 오늘의 할 일 | 내 정보 · 출석 캘린더 |
+| --- | --- | --- | --- |
+| ![가입](docs/images/screens/youth-signup.png) | ![첫 화면](docs/images/screens/youth-home.png) | ![오늘의 할 일](docs/images/screens/youth-today.png) | ![내 정보](docs/images/screens/youth-me.png) |
+
+### 2. 관리자형 — 기관 콘솔 (데스크톱, 파랑 `#1F5BD8` · 남색 사이드바)
+
+현황 · 승인함 · 행사·미션 · 단계·사다리 · 포인트·예산 · 설문 집계 · AI 에이전트 · 음성 · 성과 리포트 · 감사 로그. 개인 정보 없이 집계만(5명 미만은 ‘—’).
+
+| 로그인 | 현황 (실시간) |
 | --- | --- |
-| QR 인증 | 콘솔 `/kiosk/qr/?site=00000000-0000-0000-0000-0000000000e1` (기기 키 `demo-kiosk`) → 청년 앱 `/checkin`의 ‘QR 내용 직접 입력’ |
-| 위치 50m | 시연 행사장은 37.5012, 127.0371. PC에서는 브라우저 개발자 도구 Sensors로 위치를 이 근처로 바꾼다 |
-| 초기화 | api를 다시 켜면 메모리 DB가 처음 상태로 돌아간다 |
+| ![콘솔 로그인](docs/images/screens/console-login.png) | ![현황](docs/images/screens/console-dashboard.png) |
 
-- 메모리 DB·mock 로그인·시연 기본값은 `DB_MODE=memory`이고 운영이 아닐 때만 켜집니다. 실제 DB는 `apps/api/.env.local`에 `DB_MODE=postgres`와 `DATABASE_URL`.
-- 로그인은 테스트용 mock입니다(실계정 연결 전). 각 앱 README의 ‘테스트 로그인’ 참고.
+| 승인함 | 성과 리포트 (승인하고 기관에 제출 · PDF) |
+| --- | --- |
+| ![승인함](docs/images/screens/console-approvals.png) | ![성과 리포트](docs/images/screens/console-reports.png) |
 
-| 먼저 읽기 | 위치 |
+### 3. QR형 — 현장 QR 화면 + 청년 앱 QR 인증
+
+행사장 입구 화면에 1분마다 바뀌는 QR과 6자리 현장 코드를 띄우고, 청년 앱에서 QR(또는 코드) + 위치로 참여를 인증합니다.
+
+| 현장 QR 화면 (키오스크) | 청년 앱 QR 인증 |
+| --- | --- |
+| ![현장 QR](docs/images/screens/kiosk-qr.png) | ![QR 인증](docs/images/screens/youth-checkin.png) |
+
+## 개발 단계
+
+일정 정본은 [개발 기획서 14장](docs/YOUP_개발기획서.md#14-일정)입니다. 현재 상태(2026-12-07 기준)는 아래와 같고, 매 작업 끝의 상태는 [`tasks/NOW.md`](tasks/NOW.md)에 있습니다.
+
+| 단계 | 주 | 만드는 것 | 상태 |
+| --- | --- | --- | --- |
+| P0 사전 | — | 기관 협약·의향서, 결정 사항 정리 | 진행 — 기관 확정 필요 항목 남음(ADR 0008 임시 규칙 4건 등) |
+| M0 기반 | 1~2 | 모노레포 · CI · Docker · DB 마이그레이션 · 로그인 · UI 토큰 | ✅ 완료 — 로그인은 mock(실제 카카오 등은 task-009 대기) |
+| M1 핵심 흐름 | 3~4 | 첫 화면 → 규칙 추천 → 미리보기 → QR → 출석 → 원장 → 콘솔 현황 실시간 | ✅ 완료 (메모리 DB 기준) |
+| G1 관문 | — | 휴대폰 인증 → 콘솔 숫자 5초 안 반영 | 메모리 DB에서 확인(29ms) · 실제 휴대폰·Supabase로는 미확인 |
+| M2 AI 1차 | 5~6 | 수집 · 미리보기 초안 · 승인함 · 감사 로그 · RAG 추천 | ✅ 완료 — 키 없을 때 mock LLM |
+| 네이티브 내부 테스트 | 6 | Capacitor 앱 · TestFlight · Play 내부 트랙 | ⬜ 미착수 (지금은 웹으로만 실행) |
+| M3 나머지 기능 | 7~8 | MBTI·생활 설문 · 이동 비용·신청 · 피드백·다음 걸음 · 쿠폰 · 리포트 · 모바일 승인함 | ✅ 완료 (mock 데이터) — 행사 전날 알림만 남음 |
+| M4 데이터·현장 | 9~10 | 미리보기 60곳 · 제휴 15곳 QR · Tauri 키오스크 · 스토어 제출 | ⬜ 미착수 |
+| M5 점검 | 11~12 | E2E 전체 · 권한 침투 · 부하 · 운영 매뉴얼 | 일부 — 웹 E2E 16건 · DB/SQL 테스트 · CI 통과 |
+| G2 관문 → 파일럿 | 13~24 | 청년 300명 · 월간 리포트 3회 | ⬜ 미착수 |
+
+**다음 할 일**: 실제 Supabase·DB 연결 → 실제 소셜 로그인(task-009) → 네이티브 앱 빌드 → 현장 데이터 입력. 작업 목록은 [`tasks/README.md`](tasks/README.md).
+
+## 먼저 읽기
+
+| 문서 | 위치 |
 | --- | --- |
 | 개발 기획서 | `docs/YOUP_개발기획서.md` |
 | UI 디자인 명세 (시안 기준) | `docs/design/UI_디자인_명세.md` |
