@@ -9,7 +9,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ListenButton } from '@/components/ListenButton';
 import { api } from '@/lib/api';
+import { joinSentences } from '@/lib/speechText';
 import { getDeviceId } from '@/lib/device';
 import { errorCode } from '@/lib/errors';
 import { handleAuthError } from '@/lib/session';
@@ -224,12 +226,15 @@ function LocationBadge({ state, onRetry }: { state: LocationState; onRetry: () =
 
 function FailurePanel({ reason, onRescan, onManual }: { reason: FailReason; onRescan: () => void; onManual: () => void }) {
   const offerManual = reason === 'OUT_OF_RANGE' || reason === 'QR_INVALID' || reason === 'LOCATION_UNAVAILABLE';
+  const title = FAIL_TITLES[reason] ?? '인증하지 못했어요';
+  const message = failMessage(reason);
   return (
     <Card as="section" className="mt-4" role="alert" aria-labelledby="fail-title">
       <h3 id="fail-title" className="text-section font-extrabold text-ink">
-        {FAIL_TITLES[reason] ?? '인증하지 못했어요'}
+        {title}
       </h3>
-      <p className="mt-1 text-body font-medium text-sub">{failMessage(reason)}</p>
+      <p className="mt-1 text-body font-medium text-sub">{message}</p>
+      <ListenButton className="mt-2" text={joinSentences([title, message])} />
       {reason === 'ALREADY_CHECKED_IN' ? (
         <Link href="/checkin/attendance" className={buttonClassName({ block: true, className: 'mt-4' })}>
           출석 도장 보러 가기

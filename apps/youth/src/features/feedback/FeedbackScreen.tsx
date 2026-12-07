@@ -8,7 +8,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '@/lib/api';
+import { ListenButton } from '@/components/ListenButton';
 import { errorText } from '@/lib/errors';
+import { joinSentences } from '@/lib/speechText';
 import { handleAuthError } from '@/lib/session';
 
 type Choice = FeedbackRequest['choice'];
@@ -20,6 +22,11 @@ const CHOICES: ReadonlyArray<{ value: Choice; label: string }> = [
 ];
 
 const MAX_COMMENT = 200;
+
+const QUESTION_SPEECH = joinSentences([
+  '다녀온 곳은 어땠나요?',
+  `${CHOICES.map((c) => c.label).join(', ')} 중에서 하나를 골라 주세요`,
+]);
 
 /** 참여 인증 완료 · 어땠나요? 3택 + 한 줄 소감(200자). */
 export function FeedbackScreen() {
@@ -95,9 +102,12 @@ export function FeedbackScreen() {
       </div>
 
       <form onSubmit={send} className="mt-5">
-        <p id={groupLabelId} className="text-label font-bold text-ink">
-          오늘 활동은
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p id={groupLabelId} className="text-label font-bold text-ink">
+            오늘 활동은
+          </p>
+          <ListenButton variant="text" label="질문 듣기" text={QUESTION_SPEECH} />
+        </div>
         <div role="radiogroup" aria-labelledby={groupLabelId} className="mt-2 flex flex-col gap-2">
           {CHOICES.map((c) => {
             const on = choice === c.value;
@@ -138,6 +148,7 @@ export function FeedbackScreen() {
             {comment.length}/{MAX_COMMENT}
           </span>
         </div>
+        <p className="mt-1 text-label font-medium text-sub">말로 남기기는 곧 열려요</p>
 
         {error ? (
           <Notice role="alert" className="mt-4">

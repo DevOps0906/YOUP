@@ -2,12 +2,33 @@
 
 import { EmptyState, TopBar, buttonClassName } from '@youp/ui';
 import Link from 'next/link';
+import type { RecommendResponse } from '@youp/core';
 import { EventCard } from '@/components/EventCard';
+import { ListenButton } from '@/components/ListenButton';
 import { ApiErrorState, LoadingCards } from '@/components/StatusViews';
 import { api } from '@/lib/api';
-import { formatDay } from '@/lib/format';
+import { formatCost, formatDay, formatPoints } from '@/lib/format';
+import { ORDINALS, joinSentences } from '@/lib/speechText';
 import { useApi } from '@/lib/useApi';
 import { useBack } from '@/lib/useBack';
+
+function sortItems(data: RecommendResponse) {
+  return [...data.items].sort((a, b) => a.rank - b.rank);
+}
+
+/** "첫 번째, {제목}. {이유}. {비용}. {포인트}." — 서버 값 그대로 문장만 조립 */
+function todaySpeech(data: RecommendResponse): string {
+  const items = sortItems(data);
+  return joinSentences([
+    `오늘의 할 일 ${items.length}개를 읽어 드려요`,
+    ...items.flatMap((item, i) => [
+      `${ORDINALS[i] ?? `${i + 1}번째`}, ${item.event.title}`,
+      item.reason,
+      formatCost(item.event.costWon),
+      formatPoints(item.event.rewardPoints),
+    ]),
+  ]);
+}
 
 /** 오늘의 할 일 1~3개. source가 rules여도 화면은 같다. 1순위만 강조 테두리. */
 export function TodayScreen() {
@@ -39,10 +60,9 @@ export function TodayScreen() {
             {formatDay(data.date)} · 오늘 해 볼 만한 일 {data.items.length}개
           </p>
           <p className="mt-1 text-body font-medium text-ink">하나만 해도 충분해요. 끌리는 것부터 열어 보세요.</p>
+          <ListenButton label="오늘의 할 일 듣기" className="mt-3" text={() => todaySpeech(data)} />
           <ul className="mt-4 flex flex-col gap-3">
-            {[...data.items]
-              .sort((a, b) => a.rank - b.rank)
-              .map((item, i) => (
+            {sortItems(data).map((item, i) => (
                 <EventCard key={item.event.id} event={item.event} reason={item.reason} emphasis={i === 0} />
               ))}
           </ul>

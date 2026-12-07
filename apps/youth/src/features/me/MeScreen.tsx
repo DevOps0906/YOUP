@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { ApiErrorState } from '@/components/StatusViews';
 import { api } from '@/lib/api';
 import { session } from '@/lib/session';
+import { VoiceSettings } from './VoiceSettings';
 import { formatDay, shiftMonth, todaySeoul } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 
@@ -100,6 +101,8 @@ export function MeScreen() {
         <span className="flex-1 text-body font-bold text-ink">포인트 · 원장 내역</span>
         <ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" className="text-primary" />
       </Link>
+
+      <VoiceSettings />
 
       <Button variant="outline" block className="mt-8" onClick={logout}>
         로그아웃

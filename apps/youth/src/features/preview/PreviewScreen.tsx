@@ -7,13 +7,31 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useId, useState } from 'react';
 import { StageTag } from '@/components/EventCard';
+import { ListenButton } from '@/components/ListenButton';
 import { ApiErrorState } from '@/components/StatusViews';
 import { api } from '@/lib/api';
 import { formatCost, formatEventTime, formatPoints, kindLabels, travelModeLabels } from '@/lib/format';
+import { joinSentences, eventTimeForSpeech } from '@/lib/speechText';
 import { useApi } from '@/lib/useApi';
 import { useBack } from '@/lib/useBack';
 
 type Preview = NonNullable<EventPreviewResponse['preview']>;
+
+/** 원문 값(일시·장소·비용·포인트·신청) 다음 AI 미리보기 4문항. 값은 바꾸지 않는다. */
+function previewSpeech({ event, preview }: EventPreviewResponse): string {
+  const place = event.venueName ?? (event.onlineUrl ? '온라인' : '장소 미정');
+  return joinSentences([
+    event.title,
+    `일시, ${eventTimeForSpeech(event.startsAt, event.endsAt, event.isOngoing)}`,
+    `장소, ${place}`,
+    `비용, ${formatCost(event.costWon)}`,
+    `참여하면 ${formatPoints(event.rewardPoints)}`,
+    event.requiresApplication ? '미리 신청해야 해요' : '신청 없이 가면 돼요',
+    ...(preview
+      ? ['AI 미리보기예요', ...QUESTIONS.map((q) => `${q.label}, ${preview[q.key]}`)]
+      : ['AI 미리보기는 준비 중이에요']),
+  ]);
+}
 
 const QUESTIONS: ReadonlyArray<{ key: 'entry' | 'duration' | 'crowd' | 'talk'; label: string }> = [
   { key: 'entry', label: '들어갈 때' },
@@ -77,6 +95,7 @@ function PreviewBody({ data }: { data: EventPreviewResponse }) {
         <Tag tone={event.requiresApplication ? 'warn' : 'mint'}>{event.requiresApplication ? '신청 필요' : '바로 참여'}</Tag>
       </div>
       <h2 className="mt-2 text-title font-extrabold text-ink">{event.title}</h2>
+      <ListenButton label="미리보기 듣기" className="mt-3" text={() => previewSpeech(data)} />
 
       <Card as="section" aria-labelledby="raw-title" className="mt-4">
         <div className="flex items-center justify-between gap-2">
