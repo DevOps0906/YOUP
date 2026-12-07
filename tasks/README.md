@@ -27,28 +27,28 @@
 | task-027 | 레인 Q: 명세 07 6자리 코드 인증 · 키오스크 기기 인증(`kiosk_devices`) · 보류 확인 요청 (0002 후) | M1 | 명세 07 · ADR 0008 | 높음 | 하위 에이전트 | 완료 |
 | task-028 | 보안 리뷰(웨이브 C) 🟡8 반영: 코드 시도 경쟁·음성 크기/길이/가리기·수집 인젝션·0003 권한 회수·익명 태그 HMAC·보조 숨김·CSV·쿠폰 멱등 | M3 | 독립 리뷰 | 높음 | 하위 에이전트 ×6 | 완료 |
 | task-017 | 시연용 메모리 DB(`DB_MODE=memory`, PGlite) + 시연 데이터 + API 흐름 점검 스크립트 + 브라우저 E2E 시연 | M1 | 사용자 요청(외부 DB 없이 시연) | 보통 | 팀장 | 완료 (통합 중 실제 버그 1건 수정: mock 로그인 42P08) |
-| task-014 | 명세 13 V0 음성으로 듣기 (`toSpeechText` · 브라우저 TTS · 듣기 버튼 · 음성 설정) | M1 | `docs/specs/13-voice.md` · ADR 0007 | 낮음 | 팀장 + 하위 에이전트 | 진행 |
-| task-015 | 명세 13 V1 음성 소감 (녹음 → `/api/voice/transcribe` → 확인 후 저장, 음성 미보관) + STT 비교(CER·지연·비용) | M3 | 명세 13 · AI_Voice D14·D31·D32·D43 | 높음 | builder | 대기 (STT 선택 필요) |
-| task-016 | 명세 13 V2 음성 길잡이 (Cascade · 상태 머신 + LLM 읽기 도구 · 안전 규칙 층 · 지연 예산 · 레드팀) | M2 이후 | 명세 13 · AI_Voice D21·D23·D34·D41·D49 | 높음 | builder | 대기 (ai-worker 후) |
-| task-011 | 0002 마이그레이션 (`v_org_holds` · `v_org_ledger_recent` · `org_budgets` · `partners.pin_hash` · `kiosk_devices` · `point_holds.appealed_at`) + 아래 "0002에 넣을 DB 수정" | M1 | 기획서 7-1 · 보안 리뷰 | 높음 | builder | 대기 (DB 실행 환경 필요) |
+| task-014 | 명세 13 V0 음성으로 듣기 (`toSpeechText` · 브라우저 TTS · 듣기 버튼 · 음성 설정) | M1 | `docs/specs/13-voice.md` · ADR 0007 | 낮음 | 팀장 + 하위 에이전트 | 완료 |
+| task-015 | 명세 13 V1 음성 소감 (녹음 → `/api/voice/transcribe` → 확인 후 저장, 음성 미보관) + STT 비교(CER·지연·비용) | M3 | 명세 13 · AI_Voice D14·D31·D32·D43 | 높음 | builder | 대기 (녹음·mock STT는 task-025로 완료, 실제 STT 선택·비교만 남음) |
+| task-016 | 명세 13 V2 음성 길잡이 (Cascade · 상태 머신 + LLM 읽기 도구 · 안전 규칙 층 · 지연 예산 · 레드팀) | M2 이후 | 명세 13 · AI_Voice D21·D23·D34·D41·D49 | 높음 | builder | 대기 (ai-worker는 task-024로 완료 → 착수 가능) |
+| task-011 | 0002 마이그레이션 (`v_org_holds` · `v_org_ledger_recent` · `org_budgets` · `partners.pin_hash` · `kiosk_devices` · `point_holds.appealed_at`) + 아래 "0002에 넣을 DB 수정" | M1 | 기획서 7-1 · 보안 리뷰 | 높음 | builder | 완료 (task-021 `0002_mvp_rules.sql`에 흡수) |
 
 상태: 대기 / 진행 / 완료 / 보류 · 위험도 → 워커 model: 낮음 haiku · 보통 sonnet · 높음 opus
 
 ## 발견한 문제 (범위 밖 — 다음 작업 후보)
 | 날짜 | 위치 | 내용 | 제안 |
 |---|---|---|---|
-| 2026-12-07 | 통합 | 명세 02 수용 기준 2: `profiles.today_mode`가 추천 단계 제한에 아직 반영 안 됨 | `services/recommend.ts`에서 today_mode로 단계 상한 (통합 단계에서 팀장) |
-| 2026-12-07 | 통합 | 설문 완료 시 하루 상한이면 요청 전체 취소된다는 보고(레인 S) — 0002 `try_award_points`로 해결됐는지 확인 필요 | 메모리 DB로 재현 확인 |
+| 2026-12-07 | 통합 | 명세 02 수용 기준 2: `profiles.today_mode`가 추천 단계 제한에 아직 반영 안 됨 | ✅ 해결: `services/recommend.ts`가 today_mode로 단계 상한 (웨이브 C) |
+| 2026-12-07 | 통합 | 설문 완료 시 하루 상한이면 요청 전체 취소된다는 보고(레인 S) — 0002 `try_award_points`로 해결됐는지 확인 필요 | 0002 규칙 2(상한이어도 설문 기록은 남고 적립만 0)로 처리. 상한 시나리오 테스트는 아직 없음 → 추가 |
 | 2026-12-07 | 문서 | 관심·오늘의 방식을 Supabase 직접 갱신 → `PATCH /api/profile`로 변경, 음성 `/api/voice/transcribe` 계약 | 기획서 8장 API 표 · UI 명세 데이터 연결 표 갱신 |
 | 2026-12-07 | 운영 | 음성 업로드 분당 제한이 서버 1대 메모리 기준 | 다중 인스턴스 전 공유 저장소(Redis 등)로 |
-| 2026-12-07 | 보안 | `KIOSK_DEVICE_KEYS` 임시 허용이 운영에서도 켜짐(레인 Q) | 통합 단계에서 운영(production)에서는 끔 — `kiosk_devices`만 |
+| 2026-12-07 | 보안 | `KIOSK_DEVICE_KEYS` 임시 허용이 운영에서도 켜짐(레인 Q) | ✅ 해결: 운영에서는 env 키 무시, `kiosk_devices`만 (웨이브 C) |
 | 2026-12-07 | 운영 | 6자리 코드 시도 제한(10분 5회)이 프로세스 메모리 기준 | 다중 인스턴스 전 DB·Redis로 |
 | 2026-12-07 | 화면 | 참여 0P면 상한 안내가 뜸 — 보상 0P 행사가 생기면 오해 | 응답에 상한 여부 필드(`capped`) 추가 검토 |
 | 2026-12-07 | 시안 | 오늘의 방식 4개 문구(`features/home/homeOptions.ts`)는 자리 문구 | 시안 확인 후 교체 |
 | 2026-12-07 | 기획서 7장 | "테이블 40 · 함수 16"과 `0001_init.sql` 실제 수(테이블 39 · 함수 18, 트리거 함수 포함)가 다름 | 기준 정리 후 문구 수정 |
 | 2026-12-07 | 기획서 6장 | 운영은 self-hosted Supabase 컨테이너 기준, `infra/docker`는 개발용 db만 포함 | M0에서 Supabase 자체 호스팅 compose 추가 여부 결정 |
 
-## 0002에 넣을 DB 수정 (API 레인·보안 리뷰에서 발견)
+## 0002에 넣을 DB 수정 — ✅ 모두 `0002_mvp_rules.sql`에 반영 (결정 필요 4건은 ADR 0008 임시 채택, 기관 협의 후 바뀌면 새 마이그레이션)
 | 심각도 | 위치 | 내용 |
 |---|---|---|
 | 🟡 | `v_org_stage_checkins` | `k_anon(count(*))` → 사람 수 5명 미만이면 null (`count(distinct user_id)` 기준) |
@@ -64,7 +64,8 @@
 - 버전: pnpm 12.26 · TypeScript 7.0 · Next.js 16.5 · React 19.3 · Tailwind 4.3 · zod 4.6 (기획서의 pnpm 11에서 상향).
 - 내부 패키지는 TS 소스를 그대로 export, 앱이 `transpilePackages`로 컴파일(빌드 단계 없음).
 - MVP API는 `pg`로 DB 함수를 직접 호출(서버 전용). 운영자 함수는 트랜잭션에서 `request.jwt.claim.sub`를 설정해 `auth.uid()`를 맞춘다.
-- MVP 동안 앱 읽기도 api 경유(기획서 6-1의 RLS 직접 읽기는 Supabase 도입 후 전환). 키오스크 인증은 0002 `kiosk_devices` 전까지 `KIOSK_DEVICE_KEYS` 환경 변수.
+- MVP 동안 앱 읽기도 api 경유(기획서 6-1의 RLS 직접 읽기는 Supabase 도입 후 전환). 키오스크 인증은 `kiosk_devices`(0002)가 정본, `KIOSK_DEVICE_KEYS` 환경 변수는 비운영에서만 허용.
 - 개발 우회 인증: `AUTH_DEV_BYPASS=1` + 비운영 환경에서만 `x-dev-user` 헤더.
 - 외부 DB 없이 시연할 때는 `DB_MODE=memory`(PGlite에 같은 마이그레이션 적용, 운영 금지). 실제 DB 연결 전 통합 확인도 이 모드로 한다.
+- DB 함수 동작 4건(코드 인증 · 상한 시 기록 유지 · 보류여도 출석 · 오류 코드 P0001~P0011)은 ADR 0008을 따른다.
 - 소셜 로그인은 실계정 연결 전까지 mock(`AUTH_MOCK=1` + 비운영에서만). mock도 Supabase와 같은 형식의 JWT(HS256, aud/role=authenticated)를 발급해 api 검증 경로는 하나로 유지한다.
