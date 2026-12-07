@@ -1,0 +1,78 @@
+import type { ErrorCode } from '@youp/core/contracts';
+
+export const errorStatus: Record<ErrorCode, number> = {
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  BAD_REQUEST: 400,
+  NOT_FOUND: 404,
+  QR_INVALID: 400,
+  QR_EXPIRED: 400,
+  OUT_OF_RANGE: 400,
+  ALREADY_CHECKED_IN: 409,
+  EVENT_NOT_OPEN: 409,
+  NO_CHECKIN_TODAY: 409,
+  ALREADY_ATTENDED: 409,
+  ALREADY_SUBMITTED: 409,
+  DAILY_CAP_REACHED: 409,
+  INSUFFICIENT_POINTS: 409,
+  INTERNAL: 500,
+};
+
+/** 의도한 오류. 응답 문구는 code로 정하고, 내부 사정은 담지 않는다. */
+export class HttpError extends Error {
+  constructor(
+    public readonly code: ErrorCode,
+    public readonly status: number = errorStatus[code],
+  ) {
+    super(code);
+  }
+}
+
+/** 경로마다 다른 판정 (unique 위반이 무엇을 뜻하는지는 경로가 안다) */
+export interface PgErrorContext {
+  uniqueViolation?: ErrorCode;
+}
+
+/**
+ * DB 함수가 던진 오류 → ErrorCode. 모르는 오류는 null(→ INTERNAL).
+ * plpgsql `raise exception`의 기본 SQLSTATE가 P0001이라서
+ * P0001은 메시지까지 확인해야 한다('daily cap reached'만 상한).
+ */
+export function mapPgError(err: unknown, ctx: PgErrorContext = {}): ErrorCode | null {
+  if (typeof err !== 'object' || err === null) return null;
+  const { code, message } = err as { code?: unknown; message?: unknown };
+  if (typeof code !== 'string') return null;
+  const msg = typeof message === 'string' ? message : '';
+
+  switch (code) {
+    case 'P0002':
+      return 'INSUFFICIENT_POINTS';
+    case 'P0003':
+      return 'QR_EXPIRED';
+    case 'P0004':
+      return 'OUT_OF_RANGE';
+    case 'P0005':
+      return 'NO_CHECKIN_TODAY';
+    case '23505':
+      return ctx.uniqueViolation ?? null;
+    case '23503':
+      return 'NOT_FOUND';
+    case '22P02': // 잘못된 값 형식
+    case '22007': // 잘못된 날짜 형식
+    case '22008': // 날짜 범위 넘침
+      return 'BAD_REQUEST';
+    case 'P0001':
+      return mapRaiseMessage(msg);
+    default:
+      return null;
+  }
+}
+
+function mapRaiseMessage(msg: string): ErrorCode | null {
+  if (msg === 'daily cap reached') return 'DAILY_CAP_REACHED';
+  if (msg === 'event not open') return 'EVENT_NOT_OPEN';
+  if (msg === 'unknown qr site') return 'QR_INVALID';
+  if (msg === 'checkin not found' || msg === 'hold not found' || msg === 'proposal not pending') return 'NOT_FOUND';
+  if (msg === 'not an operator of this org' || msg === 'not allowed' || msg === 'L3 needs an admin') return 'FORBIDDEN';
+  return null;
+}
