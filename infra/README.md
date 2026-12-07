@@ -44,7 +44,7 @@ api는 `pnpm dev`(8000)로 띄우므로 입구(caddy) 포트는 54321로 바꾸�
 | 1 | `cd infra && sh scripts/generate-keys.sh` | `env/.env` 생성 (처음 한 번, 값은 출력 안 함) |
 | 2 | `HTTP_PORT=54321 docker compose --env-file env/.env -f docker-compose.yml -f docker-compose.dev.yml -p youp-supabase up -d --wait db auth rest realtime` | Postgres 17 · Auth · PostgREST · Realtime |
 | 3 | `MSYS_NO_PATHCONV=1 HTTP_PORT=54321 docker compose --env-file env/.env -f docker-compose.yml -f docker-compose.dev.yml -p youp-supabase --profile tools run --rm migrate` | 마이그레이션 0001~ 적용 (적용한 것은 건너뜀) |
-| 4 | `for f in packages/db/supabase/seed.sql apps/api/demo/seed-demo*.sql; do docker exec -i youp-supabase-db-1 psql -q -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction < $f; done` (루트에서) | 시드 + 시연 데이터 (선택) |
+| 4 | `for f in packages/db/supabase/seed.sql apps/api/demo/seed-demo.sql apps/api/demo/seed-demo-*.sql; do docker exec -i youp-supabase-db-1 psql -q -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction < $f; done` (루트에서) | 시드 + 시연 데이터 (선택) |
 | 5 | `apps/api/.env.local`: `DB_MODE=postgres` · `DATABASE_URL=postgres://postgres:<POSTGRES_PASSWORD>@127.0.0.1:54322/postgres` · `SUPABASE_JWT_SECRET=<JWT_SECRET>` · `AUTH_MOCK=1` · `CORS_ORIGINS` · `KIOSK_DEVICE_KEYS` · `ANON_ID_SECRET` | api를 Supabase DB에 연결 (`.env.local`이 `.env.development`의 메모리 DB보다 우선) |
 | 6 | `pnpm --filter @youp/api dev` 재시작 → `node apps/api/demo/smoke.mjs` | 흐름 점검 |
 

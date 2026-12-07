@@ -4,6 +4,63 @@
 
 MVP 핵심 흐름(청년 앱 · 기관 콘솔 · API)이 들어 있습니다. 외부 DB·실계정 없이 mock 데이터로 바로 시연할 수 있습니다.
 
+## Docker로 실행하기 — 어떤 컨테이너를 띄우나
+
+실제 DB로 프로그램을 개발·테스트할 때는 **Docker로 로컬 Supabase 4개 컨테이너만** 띄우고, 앱·콘솔·API는 `pnpm dev`로 PC에서 직접 실행합니다. (Docker가 없으면 → [Docker 없이 테스트하기](#docker-없이-테스트하기))
+
+| 컨테이너 | 이미지 | 하는 일 | 포트 (이 PC에서만) |
+| --- | --- | --- | --- |
+| `youp-supabase-db-1` | `supabase/postgres:17` | DB (Postgres 17 + pgvector) — 모든 데이터 | `127.0.0.1:54322` |
+| `youp-supabase-auth-1` | `supabase/gotrue` | 로그인 (실제 소셜 로그인용, task-009) | 내부 |
+| `youp-supabase-rest-1` | `postgrest/postgrest` | 앱이 DB를 읽는 REST API (RLS 적용) | 내부 |
+| `youp-supabase-realtime-1` | `supabase/realtime` | 실시간 변경 알림 | 내부 |
+| `migrate` (일회성, 실행 후 자동 삭제) | `supabase/postgres:17` | 마이그레이션 0001~ 적용 후 종료 | — |
+
+- 띄우지 않는 것: `caddy`(입구) · `api` · `ai-worker` · `dashboard-web` 이미지는 운영 배포용입니다. 로컬에서는 `pnpm dev`로 대신합니다.
+- 명령은 저장소의 `infra/` 폴더에서 실행합니다. macOS·Linux 터미널, Windows **Git Bash** 기준입니다.
+
+**처음 한 번 — 키 만들기 · 띄우기 · DB 채우기**
+
+```bash
+cd infra
+sh scripts/generate-keys.sh                       # 1) env/.env 생성 (비밀값, 화면에 출력 안 함, git에 안 올라감)
+
+export HTTP_PORT=54321                            # 2) api(8000)와 겹치지 않게 입구 포트 변경
+DC="docker compose --env-file env/.env -f docker-compose.yml -f docker-compose.dev.yml -p youp-supabase"
+
+$DC up -d --wait db auth rest realtime            # 3) Supabase 4개 띄우기 (처음엔 이미지 받느라 몇 분)
+MSYS_NO_PATHCONV=1 $DC --profile tools run --rm migrate   # 4) 마이그레이션 적용 (macOS·Linux는 MSYS_NO_PATHCONV=1 없어도 됨)
+
+cd ..                                             # 5) 시드 + 시연 데이터 (저장소 루트에서)
+for f in packages/db/supabase/seed.sql apps/api/demo/seed-demo.sql apps/api/demo/seed-demo-*.sql; do
+  docker exec -i youp-supabase-db-1 psql -q -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction < "$f"
+done
+```
+
+그다음 `apps/api/.env.local`을 만들어 api를 이 DB에 연결합니다(값은 `infra/env/.env`에서 — 자세한 항목은 [`infra/README.md`](infra/README.md) ‘로컬 개발’ 5번). 그리고 `pnpm --filter @youp/api dev` · `pnpm --filter @youp/youth dev` · `pnpm --filter @youp/console dev`.
+
+**매일 쓰는 명령** (`infra/` 폴더에서, 위의 `HTTP_PORT`·`DC` 두 줄을 먼저 실행)
+
+| 하고 싶은 것 | 명령 |
+| --- | --- |
+| 켜기 (PC 재부팅 후 등, 데이터 그대로) | `$DC up -d --wait db auth rest realtime` |
+| 상태 확인 | `docker ps --filter name=youp-supabase` → 4개가 `healthy`면 정상 |
+| 끄기 (데이터 보존) | `$DC stop` |
+| 로그 보기 | `docker logs youp-supabase-db-1 --tail 50` (auth·rest·realtime도 같은 방식) |
+| DB에 직접 접속 | `docker exec -it youp-supabase-db-1 psql -U postgres -d postgres` |
+| 새 마이그레이션 적용 | `MSYS_NO_PATHCONV=1 $DC --profile tools run --rm migrate` (이미 적용한 파일은 건너뜀) |
+| 완전히 처음부터 (데이터 삭제) | `$DC down -v` → 위 ‘처음 한 번’의 3)부터 다시 |
+
+**테스트용 일회성 DB** — 빈 Postgres에 마이그레이션 전체 + SQL 테스트를 돌리고 컨테이너를 지웁니다(개발용 DB와 별개, 프로젝트 `youp-dbtest`).
+
+| OS | 명령 (저장소 루트) |
+| --- | --- |
+| macOS · Linux | `bash infra/docker/scripts/db-test.sh` |
+| Windows Git Bash | `MSYS_NO_PATHCONV=1 bash infra/docker/scripts/db-test.sh` |
+| Windows PowerShell | `infra/docker/scripts/db-test.ps1` |
+
+> Windows **PowerShell**에서 위 명령을 쓸 때는 `export HTTP_PORT=54321` 대신 `$env:HTTP_PORT=54321`, `$DC` 대신 `docker compose --env-file env/.env -f docker-compose.yml -f docker-compose.dev.yml -p youp-supabase`를 그대로 적습니다. `MSYS_NO_PATHCONV=1`은 필요 없습니다.
+
 ## 설치 · 설정 (macOS · Windows · Linux)
 
 처음 한 번만 합니다. **필수**는 Git · Node.js 24 이상(LTS 권장) · pnpm 12 · Chrome이고, **Docker는 실제 DB(로컬 Supabase)로 볼 때만** 필요합니다. Docker 없이도 [메모리 DB로 테스트](#docker-없이-테스트하기)할 수 있습니다.
