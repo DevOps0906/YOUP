@@ -1,0 +1,17 @@
+# BuildKit이 Dockerfile 옆에서 이 파일을 찾는다(복사 불필요)
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/.git
+**/__pycache__
+**/*.pyc
+.venv
+venv
+node_modules
+tests
+.pytest_cache
+.mypy_cache
+.ruff_cache
+*.md
