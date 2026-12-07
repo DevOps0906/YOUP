@@ -6,7 +6,9 @@ import { Button, Card, ErrorState, KpiTile, Skeleton, Spinner, buttonClassName, 
 import { api, errorMessage, useApi } from '@/lib/api';
 import { UNDER_FIVE, formatDay } from '@/lib/format';
 import { PageHeader } from '@/components/PageHeader';
+import { useLiveChanges } from './useLiveChanges';
 
+/** 실시간이 끊겼을 때의 안전망. 실시간이 붙어 있어도 놓친 변경을 메우려고 계속 돈다. */
 const REFRESH_MS = 30_000;
 const LIVE_BADGE_MS = 5_000;
 
@@ -41,8 +43,10 @@ function BarList({ rows, caption, unit }: { rows: BarRow[]; caption: string; uni
 
 export function Overview() {
   const { data, error, loading, reload } = useApi('overview', () => api.admin.overview(), { intervalMs: REFRESH_MS });
+  // 인증·승인함·보류가 바뀌면 바로 다시 읽는다 (명세 11: 앱 인증 → 콘솔 숫자 5초 안)
+  const live = useLiveChanges(data?.orgId, reload);
 
-  // 오늘 인증 수가 늘면 ‘방금 +N’을 5초 보인다(Realtime 도입 전에는 30초 갱신 기준).
+  // 오늘 인증 수가 늘면 ‘방금 +N’을 5초 보인다.
   const prevCheckins = useRef<number | null>(null);
   const [liveDelta, setLiveDelta] = useState(0);
   useEffect(() => {
@@ -58,7 +62,11 @@ export function Overview() {
   const header = (
     <PageHeader
       title="현황"
-      description={data ? `${formatDay(data.today)} 기준 · 30초마다 새로 고쳐요` : '기관 참여 집계'}
+      description={
+        data
+          ? `${formatDay(data.today)} 기준 · ${live === 'live' ? '실시간으로 반영돼요' : live === 'connecting' ? '실시간 연결 중이에요' : '30초마다 새로 고쳐요'}`
+          : '기관 참여 집계'
+      }
       right={
         <Button variant="outline" size="console" onClick={reload} disabled={loading}>
           새로 고침

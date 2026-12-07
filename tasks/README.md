@@ -26,6 +26,7 @@
 | task-026 | 레인 P: 명세 10 쿠폰(교환·PIN 사용) · 12 포인트·예산·리포트·감사 로그 (0002 후) | M3 | 명세 10·12 | 높음 | 하위 에이전트 | 완료 |
 | task-027 | 레인 Q: 명세 07 6자리 코드 인증 · 키오스크 기기 인증(`kiosk_devices`) · 보류 확인 요청 (0002 후) | M1 | 명세 07 · ADR 0008 | 높음 | 하위 에이전트 | 완료 |
 | task-028 | 보안 리뷰(웨이브 C) 🟡8 반영: 코드 시도 경쟁·음성 크기/길이/가리기·수집 인젝션·0003 권한 회수·익명 태그 HMAC·보조 숨김·CSV·쿠폰 멱등 | M3 | 독립 리뷰 | 높음 | 하위 에이전트 ×6 | 완료 |
+| task-029 | 콘솔 현황 실시간: 0004 `pg_notify` 트리거 + api SSE(`/api/admin/live`) + 콘솔 `useLiveChanges`(SSE ↔ Supabase Realtime 전환) | M1 | 명세 11 · ADR 0009 · 기획서 14장 G1 | 높음 | 팀장 | 완료 (메모리 DB에서 체크인 → 콘솔 알림 29ms, Supabase 경로는 미확인) |
 | task-017 | 시연용 메모리 DB(`DB_MODE=memory`, PGlite) + 시연 데이터 + API 흐름 점검 스크립트 + 브라우저 E2E 시연 | M1 | 사용자 요청(외부 DB 없이 시연) | 보통 | 팀장 | 완료 (통합 중 실제 버그 1건 수정: mock 로그인 42P08) |
 | task-014 | 명세 13 V0 음성으로 듣기 (`toSpeechText` · 브라우저 TTS · 듣기 버튼 · 음성 설정) | M1 | `docs/specs/13-voice.md` · ADR 0007 | 낮음 | 팀장 + 하위 에이전트 | 완료 |
 | task-015 | 명세 13 V1 음성 소감 (녹음 → `/api/voice/transcribe` → 확인 후 저장, 음성 미보관) + STT 비교(CER·지연·비용) | M3 | 명세 13 · AI_Voice D14·D31·D32·D43 | 높음 | builder | 대기 (녹음·mock STT는 task-025로 완료, 실제 STT 선택·비교만 남음) |
@@ -46,6 +47,8 @@
 | 2026-12-07 | 화면 | 참여 0P면 상한 안내가 뜸 — 보상 0P 행사가 생기면 오해 | 응답에 상한 여부 필드(`capped`) 추가 검토 |
 | 2026-12-07 | 시안 | 오늘의 방식 4개 문구(`features/home/homeOptions.ts`)는 자리 문구 | 시안 확인 후 교체 |
 | 2026-12-07 | 기획서 7장 | "테이블 40 · 함수 16"과 `0001_init.sql` 실제 수(테이블 39 · 함수 18, 트리거 함수 포함)가 다름 | 기준 정리 후 문구 수정 |
+| 2026-12-07 | 실시간 | Supabase Realtime 경로(`NEXT_PUBLIC_LIVE_SOURCE=supabase`)는 코드만 있고 미확인. `point_holds`는 운영자 RLS가 없어 Realtime으로는 보류 수가 30초 새로 고침으로만 반영 | Supabase 도입 시 확인, 필요하면 보류 집계를 `org_live_counters` 지표로 |
+| 2026-12-07 | 화면 | 콘솔 현황 실시간 반영을 브라우저로 직접 보지 못함(확장 미연결) — api 흐름 점검으로만 확인 | 다음 화면 작업 때 ‘방금 +N’ 배지·“실시간으로 반영돼요” 문구 확인 |
 | 2026-12-07 | 기획서 6장 | 운영은 self-hosted Supabase 컨테이너 기준, `infra/docker`는 개발용 db만 포함 | M0에서 Supabase 자체 호스팅 compose 추가 여부 결정 |
 
 ## 0002에 넣을 DB 수정 — ✅ 모두 `0002_mvp_rules.sql`에 반영 (결정 필요 4건은 ADR 0008 임시 채택, 기관 협의 후 바뀌면 새 마이그레이션)
@@ -67,5 +70,6 @@
 - MVP 동안 앱 읽기도 api 경유(기획서 6-1의 RLS 직접 읽기는 Supabase 도입 후 전환). 키오스크 인증은 `kiosk_devices`(0002)가 정본, `KIOSK_DEVICE_KEYS` 환경 변수는 비운영에서만 허용.
 - 개발 우회 인증: `AUTH_DEV_BYPASS=1` + 비운영 환경에서만 `x-dev-user` 헤더.
 - 외부 DB 없이 시연할 때는 `DB_MODE=memory`(PGlite에 같은 마이그레이션 적용, 운영 금지). 실제 DB 연결 전 통합 확인도 이 모드로 한다.
+- 콘솔 실시간은 `useLiveChanges` 하나로: 기본 api SSE(`/api/admin/live`), Supabase 도입 후 `NEXT_PUBLIC_LIVE_SOURCE=supabase`. 알림은 "바뀜"만 전하고 숫자는 api로 다시 읽는다(ADR 0009).
 - DB 함수 동작 4건(코드 인증 · 상한 시 기록 유지 · 보류여도 출석 · 오류 코드 P0001~P0011)은 ADR 0008을 따른다.
 - 소셜 로그인은 실계정 연결 전까지 mock(`AUTH_MOCK=1` + 비운영에서만). mock도 Supabase와 같은 형식의 JWT(HS256, aud/role=authenticated)를 발급해 api 검증 경로는 하나로 유지한다.

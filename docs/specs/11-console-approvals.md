@@ -23,12 +23,14 @@
 ## API
 - `POST /api/admin/proposals/:id` → `decide_proposal()`
 - `POST /api/admin/holds/:id` → `decide_hold()`
-- Supabase realtime: `org_live_counters`, `agent_proposals`
+- Supabase realtime: `org_live_counters`, `agent_proposals` (Supabase 도입 후)
+- `GET /api/admin/live` (SSE): Supabase 전까지의 실시간 경로. `event: change` + `AdminLiveEvent`(기관·지표·집계 값). [ADR 0009](../decisions/0009-console-live-sse-then-realtime.md)
 
 ## DB
 - `v_org_*` 집계 뷰 (5명 미만 null)
 - `agent_proposals`, `audit_log`, `org_links`
 - 신규 뷰: `v_org_holds` (익명 ID)
+- `0004_live_notify.sql`: `pg_notify('org_live')` 트리거(`org_live_counters` · `agent_proposals` · `point_holds`) + Supabase 발행
 
 ## 예외 · 빈 상태 · 주의
 - 운영자가 개인 테이블 조회 → 0행 (정책 없음)

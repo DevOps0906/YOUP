@@ -333,7 +333,7 @@ flowchart LR
 | 포인트·인증이 걸린 쓰기 | 앱 → `apps/api` → DB 함수 (service_role) | QR 인증, 출석, 쿠폰, 피드백, 설문 완료 |
 | 운영자 읽기 | 콘솔 → 집계 뷰 (5명 미만 숨김) | 현황, 설문 집계, 리포트 |
 | 운영자 결정 | 콘솔 → api → `decide_*()` | 승인함, 보류 |
-| 실시간 | realtime → 콘솔 | `org_live_counters`, `agent_proposals` |
+| 실시간 | realtime → 콘솔 (Supabase 전에는 api SSE, [ADR 0009](decisions/0009-console-live-sse-then-realtime.md)) | `org_live_counters`, `agent_proposals` |
 
 ```mermaid
 sequenceDiagram
@@ -506,6 +506,7 @@ erDiagram
 | `GET /api/points/holds/:id` | 적립 확인 중 상세 | [07](specs/07-checkin.md) |
 | `GET /api/coupons/mine` | 내 쿠폰 | [10](specs/10-points-coupons.md) |
 | `GET /api/admin/{overview,holds,proposals,surveys,ladder,events,agents,points}` · `PATCH /api/admin/events/:id/preview` | 콘솔 화면 데이터 (집계·익명) · 미리보기 수정 | 11·12 |
+| `GET /api/admin/live` | 콘솔 현황 실시간 (SSE, 기관 단위 변경 알림 · 개인 정보 없음) — Supabase 도입 후 Realtime으로 ([ADR 0009](decisions/0009-console-live-sse-then-realtime.md)) | [11](specs/11-console-approvals.md) |
 | `POST /api/voice/transcribe` | 음성 소감 받아쓰기 (multipart `audio`·`consent=1`, 음성 미보관) | [13](specs/13-voice.md) |
 
 요청·응답 규칙은 `packages/core/src/contracts`의 zod 스키마로 앱·콘솔·api가 함께 씁니다. 기능별 계약·클라이언트는 `contracts/<기능>.ts` · `clients/<기능>.ts`.

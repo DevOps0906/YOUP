@@ -13,6 +13,18 @@ export const AdminOverviewResponse = z.object({
 });
 export type AdminOverviewResponse = z.infer<typeof AdminOverviewResponse>;
 
+/**
+ * GET /api/admin/live (SSE) `event: change`의 data · Supabase Realtime 변환 결과도 같은 모양.
+ * 개인 정보 없음: 기관 · 지표 · 집계 값만. value가 null이면 "바뀌었으니 다시 읽어라"는 뜻.
+ */
+export const AdminLiveEvent = z.object({
+  orgId: Uuid,
+  metric: z.string().min(1).max(64),
+  day: IsoDate,
+  value: z.number().int().nullable(),
+});
+export type AdminLiveEvent = z.infer<typeof AdminLiveEvent>;
+
 /** GET /api/admin/holds — 보류 목록 (익명 ID만) */
 export const AdminHoldsResponse = z.object({
   items: z.array(

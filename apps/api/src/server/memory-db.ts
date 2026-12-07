@@ -91,3 +91,15 @@ export function memoryTx<T>(fn: (db: Db) => Promise<T>): Promise<T> {
     }
   });
 }
+
+/**
+ * LISTEN (실시간 현황용). 연결이 하나라 열린 트랜잭션 안에서 LISTEN이 실행되면 롤백에 함께 사라지므로
+ * 쿼리와 같은 순서 줄(serial)로 보낸다. 돌려받은 함수로 해제한다.
+ */
+export function memoryListen(channel: string, onPayload: (payload: string) => void): Promise<() => Promise<void>> {
+  return serial(async () => {
+    const db = await lite();
+    const unlisten = await db.listen(channel, onPayload);
+    return () => serial(() => unlisten());
+  });
+}

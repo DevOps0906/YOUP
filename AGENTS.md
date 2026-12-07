@@ -38,7 +38,7 @@ NOMAD 전역 설치 시 긴 출력 명령은 `~/.claude/nomad/bin/q <명령>`으
 - 문서·커밋·화면 문구는 한국어, 코드 식별자는 영어. 새 의존성은 라이선스 확인(GPL·AGPL 거부).
 
 ## 5. 문서 지도 (필요한 장만 읽는다)
-`docs/YOUP_개발기획서.md`(3장 구조 · 6장 아키텍처 · 7장 DB · 8장 API · 9장 AI · 11장 보안 · 14장 일정) · `docs/specs/01~13`(수용 기준) · `docs/decisions/0001~0007`(ADR) · `docs/design/UI_디자인_명세.md` · `docs/diagrams/*.mmd` · `infra/docker/README.md` · `tasks/README.md`(작업 표) · `tasks/NOW.md`(현재 상태)
+`docs/YOUP_개발기획서.md`(3장 구조 · 6장 아키텍처 · 7장 DB · 8장 API · 9장 AI · 11장 보안 · 14장 일정) · `docs/specs/01~13`(수용 기준) · `docs/decisions/0001~0009`(ADR) · `docs/design/UI_디자인_명세.md` · `docs/diagrams/*.mmd` · `infra/docker/README.md` · `tasks/README.md`(작업 표) · `tasks/NOW.md`(현재 상태)
 
 ## 6. 작업 방식
 작업은 `tasks/README.md`의 순서대로 하나씩. 명세 1개 = 기능 폴더 1개 = PR 1개(기능 폴더명 = 명세 slug). 작업 표의 위험도(낮음/보통/높음)가 담당 모델(Claude: haiku/sonnet/opus)과 검증 수준을 정한다. 수용 기준을 테스트로 확인한 뒤 커밋한다.
